@@ -172,32 +172,78 @@ document.getElementById("backupAll").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 document.getElementById("restoreAll").onclick = () => document.getElementById("backupFile").click();
+// ホームの「読み込み」：選んだファイルの中身を見て、バックアップ／ココフォリアのJSON／いあきゃらのテキストを自動で判別する
+function detectHomeFile(text) {
+  const t = String(text || "").replace(/^\uFEFF/, "");
+  if (/^\s*[\[{]/.test(t)) {
+    let obj;
+    try {
+      obj = JSON.parse(t);
+    } catch (e) {
+      return { kind: "unknown", text: t, why: "JSONとして読み取れませんでした" };
+    }
+    if (obj && Array.isArray(obj.characters) && Array.isArray(obj.groups)) return { kind: "backup", obj, text: t };
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) return { kind: "json", obj, text: t };
+    return { kind: "unknown", text: t, why: "キャラクターのJSONではありません" };
+  }
+  if (iaLooksLike(t)) return { kind: "ia", text: t };
+  return { kind: "unknown", text: t, why: "バックアップ・ココフォリアのJSON・いあきゃらのテキストのどれでもありません" };
+}
+// バックアップの復元（現在の保存データを置き換える）
+async function restoreBackupObject(obj) {
+  if (
+    !(await askDialog({
+      title: "バックアップの復元",
+      desc: "現在の保存データをバックアップ内容で置き換えます。続けますか？",
+      okText: "置き換える",
+      danger: true,
+    }))
+  )
+    return;
+  await restoreBackupImages(obj.images);
+  managerData = { characters: obj.characters, groups: obj.groups, skillSets: Array.isArray(obj.skillSets) ? obj.skillSets : [] };
+  persistManagerData();
+  const nSet = restoreBackupSettings(obj.settings);
+  renderHome();
+  if (nSet) message.textContent = "復元しました（この端末の設定も戻しました）。";
+  toast("バックアップを復元しました");
+}
+// ココフォリアのJSON／いあきゃらのテキストを、新しいキャラクターとして取り込む
+function importAsNewCharacter(text, label) {
+  newCharacter();
+  message.textContent = "";
+  document.getElementById("jsonImport").value = text;
+  importCharacterJSON();
+  const err = /読込エラー/.test(message.textContent) ? message.textContent : "";
+  if (err) {
+    showHome();
+    toast(err);
+    return;
+  }
+  if (!document.getElementById("charName").value.trim()) {
+    toast("読み込みました。キャラクター名が空なので、名前を入れて保存してください");
+    return;
+  }
+  refreshCharacterGroupSelect();
+  if (saveCurrentCharacter(true)) {
+    const name = document.getElementById("charName").value.trim();
+    showHome();
+    toast("「" + name + "」を新しいキャラクターとして読み込みました（" + label + "）");
+  } else toast("読み込みましたが、保存できませんでした。編集画面で保存してください");
+}
 document.getElementById("backupFile").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   e.target.value = ""; // 同じファイルをもう一度選べるように、選択の記憶はすぐ消す（「やめる」のあとも選び直せる）
   try {
-    const obj = JSON.parse(await f.text());
-    if (!Array.isArray(obj.characters) || !Array.isArray(obj.groups)) throw Error("バックアップ形式が違います");
-    if (
-      !(await askDialog({
-        title: "バックアップの復元",
-        desc: "現在の保存データをバックアップ内容で置き換えます。続けますか？",
-        okText: "置き換える",
-        danger: true,
-      }))
-    )
-      return;
-    await restoreBackupImages(obj.images);
-    managerData = { characters: obj.characters, groups: obj.groups, skillSets: Array.isArray(obj.skillSets) ? obj.skillSets : [] };
-    persistManagerData();
-    const nSet = restoreBackupSettings(obj.settings);
-    renderHome();
-    if (nSet) message.textContent = "復元しました（この端末の設定も戻しました）。";
-    toast("バックアップを復元しました");
+    const r = detectHomeFile(await f.text());
+    if (r.kind === "backup") await restoreBackupObject(r.obj);
+    else if (r.kind === "json") importAsNewCharacter(r.text, "ココフォリアのJSON");
+    else if (r.kind === "ia") importAsNewCharacter(r.text, "いあきゃらのテキスト");
+    else throw Error(r.why);
   } catch (err) {
-    message.textContent = "復元エラー：" + err.message;
-    toast("復元できませんでした：" + (err instanceof SyntaxError ? "バックアップのファイルではありません" : err.message));
+    message.textContent = "読み込みエラー：" + err.message;
+    toast("読み込めませんでした：" + err.message);
   }
 });
 // h2見出しを押すと各セクションを折りたたみ。状態はブラウザに保存する。
