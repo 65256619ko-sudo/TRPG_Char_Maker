@@ -175,6 +175,7 @@ document.getElementById("restoreAll").onclick = () => document.getElementById("b
 document.getElementById("backupFile").addEventListener("change", async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
+  e.target.value = ""; // 同じファイルをもう一度選べるように、選択の記憶はすぐ消す（「やめる」のあとも選び直せる）
   try {
     const obj = JSON.parse(await f.text());
     if (!Array.isArray(obj.characters) || !Array.isArray(obj.groups)) throw Error("バックアップ形式が違います");
@@ -193,10 +194,11 @@ document.getElementById("backupFile").addEventListener("change", async (e) => {
     const nSet = restoreBackupSettings(obj.settings);
     renderHome();
     if (nSet) message.textContent = "復元しました（この端末の設定も戻しました）。";
+    toast("バックアップを復元しました");
   } catch (err) {
     message.textContent = "復元エラー：" + err.message;
+    toast("復元できませんでした：" + (err instanceof SyntaxError ? "バックアップのファイルではありません" : err.message));
   }
-  e.target.value = "";
 });
 // h2見出しを押すと各セクションを折りたたみ。状態はブラウザに保存する。
 function setupCollapsibleSections() {
