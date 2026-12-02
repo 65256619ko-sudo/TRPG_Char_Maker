@@ -121,6 +121,7 @@ const BACKUP_SETTING_KEYS = [
   "trpg_ctx_hold",
   "trpg_quick_fab",
   "trpg_home_stats",
+  "trpg_viewer_mode",
   "trpg_editor_tabs",
   "trpg_hints_all",
   "trpgCharmakerCollapsedSections_v1",

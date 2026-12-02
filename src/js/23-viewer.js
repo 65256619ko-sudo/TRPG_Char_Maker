@@ -199,7 +199,8 @@ function vwTapTiles(sec, defs) {
 function vwSkillDetail(r, f) {
   const rows = [];
   const od = !!r.otx && !/^\d+$/.test(r.otx);
-  if (r.pbase && r.pbase !== "0") rows.push(["初期値", r.pbase]);
+  if (f.spMode || r.pbase !== "" || r.occ || r.int || r.other) rows.push(["初期値", r.pbase === "" ? "0" : r.pbase]);
+  else if (r.pbase && r.pbase !== "0") rows.push(["初期値", r.pbase]);
   if (r.occ) rows.push(["職業P", "＋" + r.occ]);
   if (r.int) rows.push(["興味P", "＋" + r.int]);
   if (od) rows.push(["その他", r.otx + (r.orl !== undefined && r.orl !== null && r.orl !== "" ? "→" + r.orl : "")]);
@@ -221,6 +222,10 @@ function renderViewer(c) {
   const f = c.form || {},
     host = document.getElementById("viewerBody");
   host.innerHTML = "";
+  vwCur = c;
+  const simple = vwGetMode() === "simple";
+  host.classList.toggle("vw-simple", simple);
+  host.append(vwModeBar());
   const k = viewerCompute(f),
     pf = f.profile || {};
   // 見出し：立ち絵・名前・ふりがな・要点
@@ -272,6 +277,8 @@ function renderViewer(c) {
   meta.append(chips);
   hero.append(meta);
   host.append(hero);
+  const ck = vwChecks(k, f);
+  if (ck) host.append(ck);
   // ステータス
   const st = vwSec("ステータス", "タップで内訳");
   const main = new Set(["HP", "MP", "SAN"]);
@@ -304,6 +311,8 @@ function renderViewer(c) {
   });
   vwTapTiles(st, stDefs);
   host.append(st);
+  const cb = vwCombat(k);
+  if (cb) host.append(cb);
   // 能力値
   const ab = vwSec("能力値", "タップで内訳");
   vwTapTiles(
@@ -360,8 +369,10 @@ function renderViewer(c) {
       });
       sk.append(pts);
     }
-    let pf2 = "all";
-    const fchips = vwEl("div", "vw-fchips");
+    const pointMode = !!f.spMode;
+    const touchedN = pointMode ? k.skills.filter(vwSkillTouched).length : 0;
+    let pf2 = simple && touchedN && touchedN < k.skills.length ? "touched" : "all";
+    const fchips = vwEl("div", "vw-fchips vw-noexport vw-noprint");
     const tools = vwEl("div", "vw-tools"),
       q = document.createElement("input");
     q.type = "search";
@@ -381,16 +392,16 @@ function renderViewer(c) {
       o.textContent = l;
       so.append(o);
     });
+    so.value = simple ? "high" : "order";
     tools.append(q, so);
     const list = vwEl("div", "vw-skills");
-    if (occN || intN) {
-      [
-        ["all", "すべて"],
-        ["occ", "職業P振り " + occN],
-        ["int", "興味P振り " + intN],
-      ].forEach(([key, label]) => {
-        if ((key === "occ" && !occN) || (key === "int" && !intN)) return;
-        const b = vwEl("button", "chip" + (key === "all" ? " on" : ""), label);
+    const chipDefs = [["all", "すべて " + k.skills.length]];
+    if (touchedN && touchedN < k.skills.length) chipDefs.push(["touched", "振った技能 " + touchedN]);
+    if (occN) chipDefs.push(["occ", "職業P振り " + occN]);
+    if (intN) chipDefs.push(["int", "興味P振り " + intN]);
+    if (chipDefs.length > 1) {
+      chipDefs.forEach(([key, label]) => {
+        const b = vwEl("button", "chip" + (key === pf2 ? " on" : ""), label);
         b.type = "button";
         b.onclick = () => {
           pf2 = key;
@@ -424,7 +435,7 @@ function renderViewer(c) {
         (r) =>
           (!kw || r.name.toLowerCase().includes(kw)) &&
           (!cf || r.cats.includes(cf)) &&
-          (pf2 === "all" || (pf2 === "occ" && r.occ > 0) || (pf2 === "int" && r.int > 0)),
+          (pf2 === "all" || (pf2 === "touched" && vwSkillTouched(r)) || (pf2 === "occ" && r.occ > 0) || (pf2 === "int" && r.int > 0)),
       );
       if (so.value === "high") rs = rs.slice().sort((a, b) => (b.val == null ? -1 : b.val) - (a.val == null ? -1 : a.val));
       else if (so.value === "name") rs = rs.slice().sort((a, b) => a.name.localeCompare(b.name, "ja"));
@@ -441,6 +452,7 @@ function renderViewer(c) {
         if (r.int > 0) nm.append(vwEl("span", "tg int", "興"));
         if (r.osMemo || r.osLines.length) nm.append(vwEl("span", "tg os", "成功時"));
         if (r.damage) nm.append(setIconText(vwEl("span", "d"), "sword", r.damage));
+        if (!simple && pointMode) nm.append(vwSkillPt(r));
         row.append(nm, vwEl("div", "v", r.text));
         // タップで内訳（初期値・職業P・興味P・その他・成長記録）を開閉する
         const more = vwEl("div", "vw-detail more hidden");
@@ -516,7 +528,7 @@ function renderViewer(c) {
   });
   // 成長記録（通ったシナリオ）
   if (Array.isArray(f.growthLog) && f.growthLog.length) {
-    const sec = vwSec("成長記録", f.growthLog.length + "本", null);
+    const sec = vwSec("成長記録", f.growthLog.length + "本", simple ? "details" : null);
     f.growthLog
       .slice()
       .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))

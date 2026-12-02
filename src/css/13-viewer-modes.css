@@ -1,0 +1,120 @@
+/* ===== 閲覧モード：シンプル／くわしく、確認印、戦闘欄、書き出し ===== */
+.vw-modebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 10px;
+}
+.vw-modebar .view-seg {
+  flex: 0 1 auto;
+}
+.vw-export {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vw-export .small-btn {
+  margin: 0;
+}
+.vw-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.vw-ck {
+  display: inline-block;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  border: 1px solid;
+}
+.vw-ck.ok {
+  background: #12301f;
+  border-color: #2c6b50;
+  color: #9fe6bd;
+}
+.vw-ck.warn {
+  background: #3a1a1a;
+  border-color: #a14444;
+  color: #ffb4b4;
+  font-weight: 700;
+}
+/* シンプル表示：技能の絞り込み道具（検索・並び順・分類）は隠す（「すべて」のチップは残す） */
+#viewerBody.vw-simple .vw-tools,
+#viewerBody.vw-simple .vw-cats {
+  display: none;
+}
+.vw-skill .pt {
+  margin-top: 2px;
+}
+.vw-skill .pt i + i {
+  margin-left: 2px;
+}
+
+/* 画像にする（技能修正ダイアログ(1000)より下） */
+#vwImgDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(4, 7, 14, 0.82);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  overflow: auto;
+}
+#vwImgDialog.hidden {
+  display: none !important;
+}
+#vwImgPreview {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  margin: 8px auto 12px;
+  border: 1px solid #3a4580;
+  border-radius: 8px;
+  background: #0d1020;
+}
+
+/* 印刷・PDF：閲覧画面だけを、明るい配色で出す */
+@media print {
+  body.vw-printing * {
+    visibility: hidden !important;
+  }
+  body.vw-printing #viewerBody,
+  body.vw-printing #viewerBody * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body.vw-printing #viewerBody {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    filter: invert(1) hue-rotate(180deg);
+  }
+  body.vw-printing #viewerBody img {
+    filter: invert(1) hue-rotate(180deg);
+  }
+  body.vw-printing .vw-noprint,
+  body.vw-printing #viewerBody .vw-tools,
+  body.vw-printing #viewerBody .vw-cats {
+    display: none !important;
+  }
+  body.vw-printing,
+  body.vw-printing html {
+    background: #fff !important;
+  }
+  body.vw-printing .vw-sec,
+  body.vw-printing .vw-skill {
+    break-inside: avoid;
+  }
+}

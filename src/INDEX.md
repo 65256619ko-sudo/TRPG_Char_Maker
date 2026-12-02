@@ -14,6 +14,7 @@
 - `css/10-colors-images.css`（511行）: 【色の差をはっきりさせる・画像を大きく】 【チェック項目は、押せるボタン（ON＝緑、OFF＝】 【ヒントは「？ヒント」ボタンで開く】 【全体を、はっきりした色に。タブごとに色分け】 【密度：余白を詰める】 【やりたいこと一覧・案内】
 - `css/11-radial-menu.css`（260行）: 
 - `css/12-card-output.css`（111行）: 【ホームのカードの「⋯」メニューと、かんたん出力ダ】
+- `css/13-viewer-modes.css`（120行）: 【閲覧モード：シンプル／くわしく、確認印、戦闘欄、】
 
 ## JS
 
@@ -35,10 +36,11 @@
 - `js/16-group-select-batch.js`（424行）: refreshCharacterGroupSelect createGroupFromCharacterSelect confirmCreateCharacterGroup refreshBatchSelect batchMsg closeBatchDialog substDiceNames liveStatCtx
 - `js/17-images-share.js`（427行）: setImgUrl uploadOneImage ensureImagesUploaded configureImageUpload 【v99：共有リンク。キャラクターを圧縮して、リン】 b64urlEncode b64urlDecode streamBytes
 - `js/18-growth-record.js`（712行）: rollDetailed 【v92：成長記録（通ったシナリオ・技能の成長・獲】
-- `js/19-error-jump-backup-hints.js`（425行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings setupCollapsibleSections refreshHints queueHintRefresh
+- `js/19-error-jump-backup-hints.js`（474行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings detectHomeFile restoreBackupObject importAsNewCharacter
 - `js/20-guide-radial-settings.js`（475行）: closeGuideBar runGuide 【円形メニューの設定】 rsPersist rsSlotOf rsRender rsAssign openRadialSettings
 - `js/21-notifications-secret-memo.js`（428行）: applySkillSet 【v69：ロックメモ（パスワードで暗号化：PBKD】 secretDerive secretEncryptNow secretQueue askPassword restoreSecret renderSecret
 - `js/22-portraits.js`（423行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
-- `js/23-viewer.js`（551行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
+- `js/23-viewer.js`（566行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
 - `js/24-viewer-nav-presets.js`（549行）: viewerBarMode showViewer showViewerFromEditor returnToEditorFromViewer 【v85：他ツールから来たキャラの標準ダメージ／い】 presetDamageFor applyDefaultDamage iaLooksLike
-- `js/25-card-output.js`（393行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
+- `js/25-card-output.js`（400行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
+- `js/26-viewer-modes.js`（283行）: 【閲覧モードの改善：シンプル／くわしく、確認印、戦】 vwGetMode vwSetMode vwIsOriginal vwSkillTouched vwLim vwModeBar vwChecks

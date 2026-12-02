@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/10-colors-images.css">
 <link rel="stylesheet" href="css/11-radial-menu.css">
 <link rel="stylesheet" href="css/12-card-output.css">
+<link rel="stylesheet" href="css/13-viewer-modes.css">
 <!--@/css--></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -85,6 +86,12 @@
 </div>
 </main>
 <div id="batchDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="batchTitle"><div class="delete-dialog-card"><h2 id="batchTitle">連続生成</h2><p class="hint">現在の設定でまとめて作成します（最大1000体）。能力値のダイス式は1体ずつ振り直し、名前の末尾に連番が付きます（NPC → NPC1、NPC2…）。ホームでは「NPC ×3」の1枚のカードにまとまります。</p><div style="margin-top:10px"><label for="batchBaseName">名前（番号が自動で付きます）</label><input id="batchBaseName" placeholder="例：NPC" maxlength="100"></div><div class="batch-grid" style="margin-top:10px"><div><label for="batchGroupSelect">まとめ先</label><select id="batchGroupSelect"><option value="__new__">新しくまとめる</option></select></div><div><label for="batchCount">生成数</label><input id="batchCount" type="number" min="1" max="1000" value="3"></div></div><button class="primary" id="createBatch">この設定でまとめて生成</button><div id="batchMessage" class="hint" role="status" aria-live="polite" style="min-height:1.3em;color:#ffb4b4"></div><button type="button" id="batchClose" style="margin-top:6px">閉じる</button></div></div>
+<div id="vwImgDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="vwImgTitle"><div class="delete-dialog-card out-card">
+ <div class="growth-top"><button type="button" id="vwImgClose">← 戻る</button><h2 id="vwImgTitle">画像にする</h2></div>
+ <p class="hint">下の画像を長押ししても保存できます。</p>
+ <img id="vwImgPreview" alt="閲覧画面を画像にしたもの">
+ <div class="out-actions"><button type="button" class="primary" id="vwImgSave">画像を保存</button><button type="button" id="vwImgShare" class="hidden">共有</button></div>
+</div></div>
 <div id="outDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="outTitle"><div class="delete-dialog-card out-card">
  <div class="growth-top"><button type="button" id="outClose">← 戻る</button><h2 id="outTitle"><svg class="ic ic-l" data-ic="outbox" viewBox="0 0 24 24" aria-hidden="true"></svg>キャラ出力</h2></div>
  <p class="out-who" id="outWho"></p>
@@ -184,4 +191,5 @@
 <script src="js/23-viewer.js"></script>
 <script src="js/24-viewer-nav-presets.js"></script>
 <script src="js/25-card-output.js"></script>
+<script src="js/26-viewer-modes.js"></script>
 <!--@/js--></body></html>
