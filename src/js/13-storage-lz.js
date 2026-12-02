@@ -205,6 +205,7 @@ function captureForm() {
           : undefined,
       secret: rowSecret(r),
       damage: r.querySelector(".damage-value").value,
+      damageMore: rowDamageMoreData(r),
       dsecret: rowSecretDmg(r),
       ...rowMoreData(r),
     })),
@@ -272,6 +273,7 @@ function restoreForm(d) {
       !!x.dsecret,
     );
     setRowMore(added.row, x);
+    setRowDamageMore(added.row, x.damageMore);
   });
   setSkillStatusMode(d.skillStatusMode);
   document.getElementById("spOccFormula").value = d.spOccFormula || "EDU*20";

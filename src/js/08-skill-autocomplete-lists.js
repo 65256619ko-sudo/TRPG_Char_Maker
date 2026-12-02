@@ -93,7 +93,7 @@ function findRowByName(container, nameSel, name) {
 function removeBlankSkillRows() {
   [...skills.children].forEach((r) => {
     const f = (c) => (r.querySelector(c)?.value || "").trim();
-    if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value")) r.remove();
+    if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value") && !rowHasDamage(r)) r.remove();
   });
 }
 function applyDodge(quiet) {
@@ -173,7 +173,7 @@ function filterSkillRows() {
     const nm = (r.querySelector(".skill-name")?.value || "").trim(),
       n = kanaFold(nm);
     const val = (r.querySelector(".skill-value")?.value || "").trim(),
-      dmg = (r.querySelector(".damage-value")?.value || "").trim();
+      dmg = (r.querySelector(".damage-value")?.value || "").trim() || (rowHasDamage(r) ? "x" : "");
     const init = !!nm && im.has(nm) && im.get(nm) === val && !dmg;
     r.classList.toggle("is-initial", init);
     syncDamageUi(r);

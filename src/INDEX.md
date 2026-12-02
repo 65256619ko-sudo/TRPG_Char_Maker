@@ -15,6 +15,7 @@
 - `css/11-radial-menu.css`（260行）: 
 - `css/12-card-output.css`（111行）: 【ホームのカードの「⋯」メニューと、かんたん出力ダ】
 - `css/13-viewer-modes.css`（120行）: 【閲覧モード：シンプル／くわしく、確認印、戦闘欄、】
+- `css/14-multi-damage.css`（58行）: 【1つの技能にダメージ式を複数つける】
 
 ## JS
 
@@ -23,24 +24,25 @@
 - `js/03-editor-tabs.js`（483行）: 【編集画面のタブ（基本／能力値／技能／出力）と、右】 editorTabsOn tabOfSection editorSections activeTab updateEditorTabCounts updateTabsH applyEditorTabs
 - `js/04-radial-menu-labels.js`（437行）: ctxScreenOk ctxAllowed ctxTab 【スマホ：空いている所を0.5秒長押しすると、同じ】 renderQuickPanel 【ラベル（分類）の名前変更・削除】 catUsage openCatManager
 - `js/05-free-commands-stats.js`（421行）: commitPaletteOrder knownRefNames freeCommandLine freeCommandWarnings updateFreeCommandPreview statDelta statTotal statDeltaInput
-- `js/06-skill-status-cats.js`（437行）: 【JSON出力：技能の成功値をステータスにするか】 skillStatusExcluded setSkillStatusMode renderSkillStatusPanel skillBaseName defaultSkillCats effectiveSkillCats rowCatsExplicit
-- `js/07-skill-rows-presets.js`（447行）: recalcSkillRow updatePointSummary setSkillPointMode addDamage 【基本技能（定番技能・戦闘機能）のカタログ】 【技能欄の並べ替えとチャパレの並べ替えを連動させる】 skillLineOwners paletteSkillSeq
+- `js/06-skill-status-cats.js`（439行）: 【JSON出力：技能の成功値をステータスにするか】 skillStatusExcluded setSkillStatusMode renderSkillStatusPanel skillBaseName defaultSkillCats effectiveSkillCats rowCatsExplicit
+- `js/07-skill-rows-presets.js`（453行）: recalcSkillRow updatePointSummary setSkillPointMode addDamage 【基本技能（定番技能・戦闘機能）のカタログ】 【技能欄の並べ替えとチャパレの並べ替えを連動させる】 skillLineOwners paletteSkillSeq
 - `js/08-skill-autocomplete-lists.js`（486行）: 【技能名・判定名の予測入力：基本技能カタログから候】 findRowByName removeBlankSkillRows applyDodge applyPresetItem applyPresetItems allPresetItems presetDesc
 - `js/09-profile-lists-memo.js`（439行）: readProfile writeProfile 【v67：装備品・呪文・魔導書の追加リスト（メモに】 addListRow readLists writeLists secretMemoBlock listMemoBlocks
-- `js/10-derived-status-db.js`（434行）: updateDerivedPreviews calculateDB dbLabelParts replaceDBWithLabels restoreDBLabels currentDBNeg pushDBStatuses literalizeNames
-- `js/11-make-data-json.js`（435行）: makeData prepareGeneratedName collectSkillReferenceIssues closeSkillFix openSkillFixDialog applySkillFix offerSkillFix generateJSON
+- `js/10-derived-status-db.js`（433行）: updateDerivedPreviews calculateDB dbLabelParts replaceDBWithLabels restoreDBLabels currentDBNeg pushDBStatuses literalizeNames
+- `js/11-make-data-json.js`（434行）: makeData prepareGeneratedName collectSkillReferenceIssues closeSkillFix openSkillFixDialog applySkillFix offerSkillFix generateJSON
 - `js/12-import-palette-autoupdate.js`（431行）: importCharacterJSON generatePaletteAfterFix 【自動更新（ライブプレビュー）：フォームを編集する】 setAutoStatus updateAutoButton formHasDice runAutoUpdate scheduleAutoUpdate
-- `js/13-storage-lz.js`（430行）: 【キャラクター保存・ホーム・グループ管理】 characterGroupIds uid 【保存の圧縮（LZW：バイト列→1文字1コード、辞】 lzEncode lzDecode packStore unpackStore
+- `js/13-storage-lz.js`（432行）: 【キャラクター保存・ホーム・グループ管理】 characterGroupIds uid 【保存の圧縮（LZW：バイト列→1文字1コード、辞】 lzEncode lzDecode packStore unpackStore
 - `js/14-home-groups-filter.js`（463行）: askDialog 【ホームの整理：グループ絞り込み・並び順・まとめて】 sortCharacters setCharacterGroups renderFilterChips visibleHomeCharacters batchGroupItems updateBulkBar
 - `js/15-home-cards-batch.js`（459行）: copyCharacterJSON makeHomeTutorial homeStatsOn makeHomeStats makeCharacterCard setBatchImage renderBatchImage makeBatchRow
 - `js/16-group-select-batch.js`（424行）: refreshCharacterGroupSelect createGroupFromCharacterSelect confirmCreateCharacterGroup refreshBatchSelect batchMsg closeBatchDialog substDiceNames liveStatCtx
 - `js/17-images-share.js`（427行）: setImgUrl uploadOneImage ensureImagesUploaded configureImageUpload 【v99：共有リンク。キャラクターを圧縮して、リン】 b64urlEncode b64urlDecode streamBytes
 - `js/18-growth-record.js`（712行）: rollDetailed 【v92：成長記録（通ったシナリオ・技能の成長・獲】
 - `js/19-error-jump-backup-hints.js`（474行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings detectHomeFile restoreBackupObject importAsNewCharacter
-- `js/20-guide-radial-settings.js`（475行）: closeGuideBar runGuide 【円形メニューの設定】 rsPersist rsSlotOf rsRender rsAssign openRadialSettings
-- `js/21-notifications-secret-memo.js`（428行）: applySkillSet 【v69：ロックメモ（パスワードで暗号化：PBKD】 secretDerive secretEncryptNow secretQueue askPassword restoreSecret renderSecret
+- `js/20-guide-radial-settings.js`（476行）: closeGuideBar runGuide 【円形メニューの設定】 rsPersist rsSlotOf rsRender rsAssign openRadialSettings
+- `js/21-notifications-secret-memo.js`（432行）: applySkillSet 【v69：ロックメモ（パスワードで暗号化：PBKD】 secretDerive secretEncryptNow secretQueue askPassword restoreSecret renderSecret
 - `js/22-portraits.js`（423行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
-- `js/23-viewer.js`（566行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
+- `js/23-viewer.js`（569行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
 - `js/24-viewer-nav-presets.js`（549行）: viewerBarMode showViewer showViewerFromEditor returnToEditorFromViewer 【v85：他ツールから来たキャラの標準ダメージ／い】 presetDamageFor applyDefaultDamage iaLooksLike
 - `js/25-card-output.js`（400行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
-- `js/26-viewer-modes.js`（283行）: 【閲覧モードの改善：シンプル／くわしく、確認印、戦】 vwGetMode vwSetMode vwIsOriginal vwSkillTouched vwLim vwModeBar vwChecks
+- `js/26-viewer-modes.js`（295行）: 【閲覧モードの改善：シンプル／くわしく、確認印、戦】 vwGetMode vwSetMode vwIsOriginal vwSkillTouched vwLim vwModeBar vwChecks
+- `js/27-multi-damage.js`（104行）: 【1つの技能に、ダメージ式を複数つける】 rowDamageExtras rowDamageMoreData rowDamageList rowHasDamage rowDamageTexts addDamageExtra setRowDamageMore

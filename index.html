@@ -5630,6 +5630,67 @@ body.ctx-nosel * {
     break-inside: avoid;
   }
 }
+/* ===== 1つの技能にダメージ式を複数つける ===== */
+#skills .dmg-more {
+  display: none;
+  grid-column: 1/-1;
+  order: 15;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+#skills .row.dmg-open .dmg-more {
+  display: flex;
+}
+#skills .dmg-more-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+#skills .dmg-extra {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+}
+#skills .dmg-extra input {
+  text-align: left;
+}
+#skills .dmg-extra .dmg-x-label {
+  flex: 0 1 36%;
+  min-width: 0;
+}
+#skills .dmg-extra .dmg-x-value {
+  flex: 1;
+  min-width: 0;
+}
+#skills .dmg-extra .dmg-x-del {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 6px;
+}
+#skills .dmg-add {
+  margin: 0;
+  min-height: 0;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+  border-radius: 6px;
+}
+/* 閲覧：追加ダメージ式の名前 */
+.vw-skill .d + .d {
+  margin-left: 6px;
+}
+.vw-skill .d .dl {
+  color: #c9b27a;
+  margin-right: 4px;
+  font-size: 0.85em;
+}
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -8310,6 +8371,7 @@ function addSkill(n = "", v = "", pts, secret, damage = "", dsecret) {
   ]);
   x.inputs[2].addEventListener("input", () => recalcSkillRow(x.row));
   buildDamageUi(x.row, x.inputs[2], damage);
+  buildDamageMore(x.row);
   setRowSecretDmg(x.row, dsecret);
   // 数値だけでなく SAN / MP / STR*5 などのステータス参照も受け付ける。
   x.inputs[1].inputMode = "text";
@@ -8401,8 +8463,9 @@ function syncDamageUi(r) {
     chip = r.querySelector(".db-chip");
   if (!inp || !tg) return;
   const t = inp.value.trim();
-  tg.classList.toggle("has-dmg", !!t);
-  if (t && !r.dataset.dmgClosed) r.classList.add("dmg-open");
+  const has = !!t || rowDamageExtras(r).some((x) => x.value);
+  tg.classList.toggle("has-dmg", has);
+  if (has && !r.dataset.dmgClosed) r.classList.add("dmg-open");
   chip.classList.toggle("on", /DB/i.test(t) || (!t && !r.dataset.nodb));
 }
 // 技能ポイント割り振り：成功値＝初期値＋職業P＋興味P＋その他
@@ -8524,7 +8587,7 @@ function recalcSkillRow(r) {
   const base = r.querySelector(".skill-base").value.trim();
   const add = (Number(r.querySelector(".skill-occ").value) || 0) + (Number(r.querySelector(".skill-int").value) || 0) + skillOtherValue(r);
   const hasName = !!r.querySelector(".skill-name").value.trim();
-  const hasDmg = !!r.querySelector(".damage-value")?.value.trim();
+  const hasDmg = rowHasDamage(r);
   if (base === "") {
     val.value = add || (hasName && !hasDmg) ? String(add) : "";
   } else if (/^\d+$/.test(base)) val.value = String(Number(base) + add);
@@ -8708,10 +8771,15 @@ function skillLineOwners() {
   rows.forEach((r) => {
     const n = r.querySelector(".skill-name").value.trim(),
       d = r.querySelector(".damage-value").value.trim();
-    if (!n && !d) return;
+    if (!n && !d && !rowHasDamage(r)) return;
     const k = paletteOrderKey("x 【" + labelWithRefs(n || "ダメージ判定") + "】");
     // 標準で入る行（回避・アイデアなど）と名前が同じ技能は、どちらの行か区別できないので連動の対象にしない
     if (!m.has(k) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k, r);
+    // 追加ダメージ式の行も、この技能の行として対応づける
+    rowDamageList(r).forEach((x) => {
+      const k2 = paletteOrderKey("x 【" + labelWithRefs(x.label) + "】");
+      if (!m.has(k2) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k2, r);
+    });
   });
   rows.forEach((r) =>
     textLines(r.querySelector(".skill-os-lines")?.value, true).forEach((ln) => {
@@ -8800,8 +8868,9 @@ function skillCatText(r) {
 function skillOrderLabel(r) {
   const n = (r.querySelector(".skill-name").value || "").trim(),
     v = (r.querySelector(".skill-value").value || "").trim(),
-    d = (r.querySelector(".damage-value").value || "").trim();
-  return (n || "（名前なし）") + (v ? "　" + v + (/^\d+$/.test(v) ? "%" : "") : "") + (d ? "　／　" + d : "") + skillCatText(r);
+    d = (r.querySelector(".damage-value").value || "").trim(),
+    dx = rowDamageExtras(r).filter((x) => x.value).length;
+  return (n || "（名前なし）") + (v ? "　" + v + (/^\d+$/.test(v) ? "%" : "") : "") + (d ? "　／　" + d : "") + (dx ? "　＋ダメージ" + dx + "本" : "") + skillCatText(r);
 }
 // 技能のかたまり：主ラベル（先頭のラベル）ごとに1つ。ラベルのない技能は1件ずつ
 let skillViewMode = "items";
@@ -9055,7 +9124,7 @@ function findRowByName(container, nameSel, name) {
 function removeBlankSkillRows() {
   [...skills.children].forEach((r) => {
     const f = (c) => (r.querySelector(c)?.value || "").trim();
-    if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value")) r.remove();
+    if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value") && !rowHasDamage(r)) r.remove();
   });
 }
 function applyDodge(quiet) {
@@ -9135,7 +9204,7 @@ function filterSkillRows() {
     const nm = (r.querySelector(".skill-name")?.value || "").trim(),
       n = kanaFold(nm);
     const val = (r.querySelector(".skill-value")?.value || "").trim(),
-      dmg = (r.querySelector(".damage-value")?.value || "").trim();
+      dmg = (r.querySelector(".damage-value")?.value || "").trim() || (rowHasDamage(r) ? "x" : "");
     const init = !!nm && im.has(nm) && im.get(nm) === val && !dmg;
     r.classList.toggle("is-initial", init);
     syncDamageUi(r);
@@ -10257,13 +10326,13 @@ function makeRawData() {
     const raw = r.querySelector(".skill-value").value.trim();
     if (!n) return;
     if (!raw) {
-      if (r.querySelector(".damage-value").value.trim()) return;
+      if (rowHasDamage(r)) return;
       throw Error("技能「" + n + "」の技能値（％）を入力してください");
     }
     // 技能成功値もステータスとして保存し、コマンド側は技能名の変数を参照する。
     // 出力の設定で外した技能はステータスを作らない（ほかの式から参照されているものは、式が壊れないよう残す）
     const referenced = [...skills.querySelectorAll(".row")].some(
-      (o) => o !== r && [o.querySelector(".skill-value").value, o.querySelector(".damage-value").value].some((t) => String(t).includes(n)),
+      (o) => o !== r && [o.querySelector(".skill-value").value, ...rowDamageTexts(o)].some((t) => String(t).includes(n)),
     );
     const noStatus = skillStatusExcluded(r) && !referenced;
     if (!noStatus) status.push({ label: n, value: raw, max: raw });
@@ -10287,9 +10356,7 @@ function makeRawData() {
     if (ml) commands.push(ml);
   });
   skills.querySelectorAll(".row").forEach((r) => {
-    const label = r.querySelector(".skill-name").value.trim() || "ダメージ判定";
-    const raw = r.querySelector(".damage-value").value.trim();
-    if (raw)
+    rowDamageList(r).forEach(({ label, value: raw }) =>
       commands.push(
         secretPrefixDmg(r) +
           (rawDBParts
@@ -10300,7 +10367,8 @@ function makeRawData() {
           " 【" +
           labelWithRefs(label) +
           "】",
-      );
+      ),
+    );
   });
   for (const n of names) commands.push(rollCommandPrefix() + "<={" + n + "}*5 【" + n + " × 5】");
   commands.push(...getPaletteCommandLines());
@@ -10400,7 +10468,7 @@ function makeData(options = {}) {
       raw: r.querySelector(".skill-value").value.trim(),
       value: null,
     }))
-    .filter((x) => x.name && (x.raw || !x.row.querySelector(".damage-value").value.trim()));
+    .filter((x) => x.name && (x.raw || !rowHasDamage(x.row)));
   // 技能同士の参照を許可する（例：モーニングスター = 拳-20）。
   // 参照先が後ろの行にあっても解決できるよう、依存先が確定するまで繰り返す。
   const skillValues = { ...rolled, ...derived };
@@ -10481,25 +10549,24 @@ function makeData(options = {}) {
   const pushDmg = (r) => {
     if (dmgDone.has(r)) return;
     dmgDone.add(r);
-    const label = r.querySelector(".skill-name").value.trim() || "ダメージ判定";
-    const raw = r.querySelector(".damage-value").value.trim();
-    if (!raw) return;
-    try {
-      const src = options.standalonePalette
-        ? literalizeNames(raw, Object.fromEntries(skillRows.map((x) => [x.name, x.value])))
-        : hasEx
-          ? literalizeNames(raw, exVals)
-          : raw;
-      commands.push(
-        secretPrefixDmg(r) +
-          transformDamageFormula(src, rolled, derived, db, !options.standalonePalette) +
-          " 【" +
-          labelWithRefs(label) +
-          "】",
-      );
-    } catch (e) {
-      if (!options.allowInvalidDamage) throw e;
-    }
+    rowDamageList(r).forEach(({ label, value: raw }) => {
+      try {
+        const src = options.standalonePalette
+          ? literalizeNames(raw, Object.fromEntries(skillRows.map((x) => [x.name, x.value])))
+          : hasEx
+            ? literalizeNames(raw, exVals)
+            : raw;
+        commands.push(
+          secretPrefixDmg(r) +
+            transformDamageFormula(src, rolled, derived, db, !options.standalonePalette) +
+            " 【" +
+            labelWithRefs(label) +
+            "】",
+        );
+      } catch (e) {
+        if (!options.allowInvalidDamage) throw e;
+      }
+    });
   };
   skillRows.forEach((item) => {
     const excluded = !options.standalonePalette && skillStatusExcluded(item.row);
@@ -11392,6 +11459,7 @@ function captureForm() {
           : undefined,
       secret: rowSecret(r),
       damage: r.querySelector(".damage-value").value,
+      damageMore: rowDamageMoreData(r),
       dsecret: rowSecretDmg(r),
       ...rowMoreData(r),
     })),
@@ -11459,6 +11527,7 @@ function restoreForm(d) {
       !!x.dsecret,
     );
     setRowMore(added.row, x);
+    setRowDamageMore(added.row, x.damageMore);
   });
   setSkillStatusMode(d.skillStatusMode);
   document.getElementById("spOccFormula").value = d.spOccFormula || "EDU*20";
@@ -15034,6 +15103,7 @@ function ensureSkillSets() {
         name: r.querySelector(".skill-name").value.trim(),
         value: r.querySelector(".skill-value").value.trim(),
         damage: r.querySelector(".damage-value").value.trim(),
+        damageMore: rowDamageMoreData(r),
       }))
       .filter((x) => x.name);
     if (!items.length) {
@@ -15064,7 +15134,11 @@ function applySkillSet(set) {
         dm.value = it.damage;
         fire(dm);
       }
-    } else addSkill(it.name, it.value, undefined, false, it.damage || "", false);
+      if (Array.isArray(it.damageMore) && !rowDamageExtras(row).some((x) => x.value)) setRowDamageMore(row, it.damageMore);
+    } else {
+      const added = addSkill(it.name, it.value, undefined, false, it.damage || "", false);
+      if (Array.isArray(it.damageMore)) setRowDamageMore(added.row, it.damageMore);
+    }
   });
   removeBlankSkillRows();
   filterSkillRows();
@@ -15943,6 +16017,9 @@ function viewerCompute(f) {
       name: String(s.name).trim(),
       raw: String(s.value == null ? "" : s.value).trim(),
       damage: String(s.damage || "").trim(),
+      dmore: (Array.isArray(s.damageMore) ? s.damageMore : [])
+        .filter((x) => x && String(x.value || "").trim())
+        .map((x) => ({ label: String(x.label || "").trim(), value: String(x.value).trim() })),
       val: null,
       text: "",
       dice: false,
@@ -16353,7 +16430,7 @@ function renderViewer(c) {
         if (r.occ > 0) nm.append(vwEl("span", "tg occ", "職"));
         if (r.int > 0) nm.append(vwEl("span", "tg int", "興"));
         if (r.osMemo || r.osLines.length) nm.append(vwEl("span", "tg os", "成功時"));
-        if (r.damage) nm.append(setIconText(vwEl("span", "d"), "sword", r.damage));
+        vwDmgSpans(nm, r);
         if (!simple && pointMode) nm.append(vwSkillPt(r));
         row.append(nm, vwEl("div", "v", r.text));
         // タップで内訳（初期値・職業P・興味P・その他・成長記録）を開閉する
@@ -17527,7 +17604,7 @@ function vwChecks(k, f) {
 
 // 戦闘欄：DB・回避・武器（ダメージのある技能）
 function vwCombat(k) {
-  const weapons = k.skills.filter((r) => r.damage);
+  const weapons = k.skills.filter((r) => r.damage || r.dmore.length);
   if (!weapons.length) return null;
   const dodge = k.derived.find((d) => d.name === "回避");
   const small = [k.db !== "" ? "DB " + k.db : "", dodge && dodge.value !== "—" ? "回避 " + dodge.value : ""].filter(Boolean).join("　");
@@ -17535,7 +17612,8 @@ function vwCombat(k) {
   weapons.forEach((r) => {
     const row = vwEl("div", "vw-skill" + (r.dice ? " dice" : "")),
       nm = vwEl("div", "n");
-    nm.append(document.createTextNode(r.name), setIconText(vwEl("span", "d"), "sword", r.damage));
+    nm.append(document.createTextNode(r.name));
+    vwDmgSpans(nm, r);
     row.append(nm, vwEl("div", "v", r.text));
     sec.append(row);
   });
@@ -17698,4 +17776,119 @@ function vwPrint() {
     if (e.key === "Escape" && !el("vwImgDialog").classList.contains("hidden")) vwCloseImg();
   });
 })();
+
+// ダメージ式の表示（主＋追加。追加は名前つき）
+function vwDmgSpans(nm, r) {
+  if (r.damage) nm.append(setIconText(vwEl("span", "d"), "sword", r.damage));
+  (r.dmore || []).forEach((x) => {
+    const sp = setIconText(vwEl("span", "d"), "sword", "");
+    if (x.label) sp.append(vwEl("span", "dl", x.label));
+    sp.append(document.createTextNode(x.value));
+    nm.append(sp);
+  });
+}
+// ===== 1つの技能に、ダメージ式を複数つける =====
+// 「主」のダメージ式（.damage-value）に加えて、名前つきの追加ダメージ式（.dmg-extra）を何本でも足せる。
+// 例：ショットガン 近距離 4d6／中距離 2d6／遠距離 1d6。チャパレでは【技能名（名前）】の別の行として出る。
+// 保存形式：skills[].damageMore = [{label, value}]（なければ省略。古いデータはそのまま読める）
+// すべて function 宣言（起動時の addSkill から呼ばれるため、巻き上げが効くように）。
+
+// 追加欄の中身（空欄も含む）
+function rowDamageExtras(r) {
+  return [...r.querySelectorAll(".dmg-extra")].map((e) => ({
+    label: e.querySelector(".dmg-x-label").value.trim(),
+    value: e.querySelector(".dmg-x-value").value.trim(),
+  }));
+}
+// 保存用：入力のあるものだけ。なければ undefined
+function rowDamageMoreData(r) {
+  const a = rowDamageExtras(r).filter((x) => x.label || x.value);
+  return a.length ? a : undefined;
+}
+// 出力用：このの技能のダメージ式をすべて [{label, value}] で返す。
+// label は【】に入れる名前。主は技能名（なければ「ダメージ判定」）、追加は「技能名（名前）」。名前が空なら「ダメージ2」…
+function rowDamageList(r) {
+  const base = r.querySelector(".skill-name").value.trim() || "ダメージ判定";
+  const out = [];
+  const p = r.querySelector(".damage-value").value.trim();
+  if (p) out.push({ label: base, value: p });
+  rowDamageExtras(r).forEach((x, i) => {
+    if (x.value) out.push({ label: base + "（" + (x.label || "ダメージ" + (i + 2)) + "）", value: x.value });
+  });
+  return out;
+}
+function rowHasDamage(r) {
+  return rowDamageList(r).length > 0;
+}
+// 式の中に技能名が出てくるか調べるための、ダメージ式の文字列（主＋追加）
+function rowDamageTexts(r) {
+  return [r.querySelector(".damage-value").value, ...rowDamageExtras(r).map((x) => x.value)];
+}
+function addDamageExtra(r, label, value) {
+  const more = r.querySelector(".dmg-more-list");
+  if (!more) return null;
+  const e = document.createElement("div");
+  e.className = "dmg-extra";
+  const l = document.createElement("input");
+  l.className = "dmg-x-label";
+  l.placeholder = "名前（例：近距離）";
+  l.setAttribute("aria-label", "追加ダメージ式の名前");
+  l.value = label || "";
+  const v = document.createElement("input");
+  v.className = "dmg-x-value";
+  v.placeholder = "例：2d6+DB";
+  v.setAttribute("aria-label", "追加ダメージ式");
+  v.value = value || "";
+  const d = document.createElement("button");
+  d.type = "button";
+  d.className = "dmg-x-del danger";
+  d.textContent = "×";
+  d.title = "この追加ダメージ式を消す";
+  d.setAttribute("aria-label", "この追加ダメージ式を消す");
+  d.onclick = () => {
+    e.remove();
+    syncDamageUi(r);
+    recalcSkillRow(r);
+    r.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  [l, v].forEach((i) =>
+    i.addEventListener("input", () => {
+      syncDamageUi(r);
+      recalcSkillRow(r);
+    }),
+  );
+  e.append(l, v, d);
+  more.append(e);
+  return e;
+}
+function setRowDamageMore(r, arr) {
+  r.querySelectorAll(".dmg-extra").forEach((e) => e.remove());
+  (Array.isArray(arr) ? arr : []).forEach((x) => {
+    if (x && (String(x.label || "").trim() || String(x.value || "").trim())) addDamageExtra(r, String(x.label || ""), String(x.value || ""));
+  });
+  syncDamageUi(r);
+}
+// 技能行に、追加欄と「＋ダメージ式を追加」を作る（addSkill から呼ぶ）
+function buildDamageMore(r) {
+  const wrap = r.querySelector(".dmg-wrap");
+  if (!wrap || r.querySelector(".dmg-more")) return;
+  const box = document.createElement("div");
+  box.className = "dmg-more";
+  const list = document.createElement("div");
+  list.className = "dmg-more-list";
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dmg-add";
+  add.textContent = "＋ダメージ式を追加";
+  add.title = "この技能に、ダメージ式をもう1本足します（例：ショットガンの近距離・中距離・遠距離）";
+  add.onclick = () => {
+    const e = addDamageExtra(r, "", "");
+    r.classList.add("dmg-open");
+    delete r.dataset.dmgClosed;
+    syncDamageUi(r);
+    if (e) e.querySelector(".dmg-x-label").focus();
+  };
+  box.append(list, add);
+  wrap.append(box);
+}
 </script></body></html>

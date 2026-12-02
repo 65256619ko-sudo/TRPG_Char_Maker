@@ -9,7 +9,7 @@ function recalcSkillRow(r) {
   const base = r.querySelector(".skill-base").value.trim();
   const add = (Number(r.querySelector(".skill-occ").value) || 0) + (Number(r.querySelector(".skill-int").value) || 0) + skillOtherValue(r);
   const hasName = !!r.querySelector(".skill-name").value.trim();
-  const hasDmg = !!r.querySelector(".damage-value")?.value.trim();
+  const hasDmg = rowHasDamage(r);
   if (base === "") {
     val.value = add || (hasName && !hasDmg) ? String(add) : "";
   } else if (/^\d+$/.test(base)) val.value = String(Number(base) + add);
@@ -193,10 +193,15 @@ function skillLineOwners() {
   rows.forEach((r) => {
     const n = r.querySelector(".skill-name").value.trim(),
       d = r.querySelector(".damage-value").value.trim();
-    if (!n && !d) return;
+    if (!n && !d && !rowHasDamage(r)) return;
     const k = paletteOrderKey("x 【" + labelWithRefs(n || "ダメージ判定") + "】");
     // 標準で入る行（回避・アイデアなど）と名前が同じ技能は、どちらの行か区別できないので連動の対象にしない
     if (!m.has(k) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k, r);
+    // 追加ダメージ式の行も、この技能の行として対応づける
+    rowDamageList(r).forEach((x) => {
+      const k2 = paletteOrderKey("x 【" + labelWithRefs(x.label) + "】");
+      if (!m.has(k2) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k2, r);
+    });
   });
   rows.forEach((r) =>
     textLines(r.querySelector(".skill-os-lines")?.value, true).forEach((ln) => {
@@ -285,8 +290,9 @@ function skillCatText(r) {
 function skillOrderLabel(r) {
   const n = (r.querySelector(".skill-name").value || "").trim(),
     v = (r.querySelector(".skill-value").value || "").trim(),
-    d = (r.querySelector(".damage-value").value || "").trim();
-  return (n || "（名前なし）") + (v ? "　" + v + (/^\d+$/.test(v) ? "%" : "") : "") + (d ? "　／　" + d : "") + skillCatText(r);
+    d = (r.querySelector(".damage-value").value || "").trim(),
+    dx = rowDamageExtras(r).filter((x) => x.value).length;
+  return (n || "（名前なし）") + (v ? "　" + v + (/^\d+$/.test(v) ? "%" : "") : "") + (d ? "　／　" + d : "") + (dx ? "　＋ダメージ" + dx + "本" : "") + skillCatText(r);
 }
 // 技能のかたまり：主ラベル（先頭のラベル）ごとに1つ。ラベルのない技能は1件ずつ
 let skillViewMode = "items";

@@ -458,6 +458,7 @@ function ensureSkillSets() {
         name: r.querySelector(".skill-name").value.trim(),
         value: r.querySelector(".skill-value").value.trim(),
         damage: r.querySelector(".damage-value").value.trim(),
+        damageMore: rowDamageMoreData(r),
       }))
       .filter((x) => x.name);
     if (!items.length) {

@@ -232,6 +232,7 @@ function addSkill(n = "", v = "", pts, secret, damage = "", dsecret) {
   ]);
   x.inputs[2].addEventListener("input", () => recalcSkillRow(x.row));
   buildDamageUi(x.row, x.inputs[2], damage);
+  buildDamageMore(x.row);
   setRowSecretDmg(x.row, dsecret);
   // 数値だけでなく SAN / MP / STR*5 などのステータス参照も受け付ける。
   x.inputs[1].inputMode = "text";
@@ -323,8 +324,9 @@ function syncDamageUi(r) {
     chip = r.querySelector(".db-chip");
   if (!inp || !tg) return;
   const t = inp.value.trim();
-  tg.classList.toggle("has-dmg", !!t);
-  if (t && !r.dataset.dmgClosed) r.classList.add("dmg-open");
+  const has = !!t || rowDamageExtras(r).some((x) => x.value);
+  tg.classList.toggle("has-dmg", has);
+  if (has && !r.dataset.dmgClosed) r.classList.add("dmg-open");
   chip.classList.toggle("on", /DB/i.test(t) || (!t && !r.dataset.nodb));
 }
 // 技能ポイント割り振り：成功値＝初期値＋職業P＋興味P＋その他

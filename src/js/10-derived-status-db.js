@@ -370,13 +370,13 @@ function makeRawData() {
     const raw = r.querySelector(".skill-value").value.trim();
     if (!n) return;
     if (!raw) {
-      if (r.querySelector(".damage-value").value.trim()) return;
+      if (rowHasDamage(r)) return;
       throw Error("技能「" + n + "」の技能値（％）を入力してください");
     }
     // 技能成功値もステータスとして保存し、コマンド側は技能名の変数を参照する。
     // 出力の設定で外した技能はステータスを作らない（ほかの式から参照されているものは、式が壊れないよう残す）
     const referenced = [...skills.querySelectorAll(".row")].some(
-      (o) => o !== r && [o.querySelector(".skill-value").value, o.querySelector(".damage-value").value].some((t) => String(t).includes(n)),
+      (o) => o !== r && [o.querySelector(".skill-value").value, ...rowDamageTexts(o)].some((t) => String(t).includes(n)),
     );
     const noStatus = skillStatusExcluded(r) && !referenced;
     if (!noStatus) status.push({ label: n, value: raw, max: raw });
@@ -400,9 +400,7 @@ function makeRawData() {
     if (ml) commands.push(ml);
   });
   skills.querySelectorAll(".row").forEach((r) => {
-    const label = r.querySelector(".skill-name").value.trim() || "ダメージ判定";
-    const raw = r.querySelector(".damage-value").value.trim();
-    if (raw)
+    rowDamageList(r).forEach(({ label, value: raw }) =>
       commands.push(
         secretPrefixDmg(r) +
           (rawDBParts
@@ -413,7 +411,8 @@ function makeRawData() {
           " 【" +
           labelWithRefs(label) +
           "】",
-      );
+      ),
+    );
   });
   for (const n of names) commands.push(rollCommandPrefix() + "<={" + n + "}*5 【" + n + " × 5】");
   commands.push(...getPaletteCommandLines());

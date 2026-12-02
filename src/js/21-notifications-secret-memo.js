@@ -13,7 +13,11 @@ function applySkillSet(set) {
         dm.value = it.damage;
         fire(dm);
       }
-    } else addSkill(it.name, it.value, undefined, false, it.damage || "", false);
+      if (Array.isArray(it.damageMore) && !rowDamageExtras(row).some((x) => x.value)) setRowDamageMore(row, it.damageMore);
+    } else {
+      const added = addSkill(it.name, it.value, undefined, false, it.damage || "", false);
+      if (Array.isArray(it.damageMore)) setRowDamageMore(added.row, it.damageMore);
+    }
   });
   removeBlankSkillRows();
   filterSkillRows();

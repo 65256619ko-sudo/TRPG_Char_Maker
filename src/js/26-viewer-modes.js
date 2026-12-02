@@ -110,7 +110,7 @@ function vwChecks(k, f) {
 
 // 戦闘欄：DB・回避・武器（ダメージのある技能）
 function vwCombat(k) {
-  const weapons = k.skills.filter((r) => r.damage);
+  const weapons = k.skills.filter((r) => r.damage || r.dmore.length);
   if (!weapons.length) return null;
   const dodge = k.derived.find((d) => d.name === "回避");
   const small = [k.db !== "" ? "DB " + k.db : "", dodge && dodge.value !== "—" ? "回避 " + dodge.value : ""].filter(Boolean).join("　");
@@ -118,7 +118,8 @@ function vwCombat(k) {
   weapons.forEach((r) => {
     const row = vwEl("div", "vw-skill" + (r.dice ? " dice" : "")),
       nm = vwEl("div", "n");
-    nm.append(document.createTextNode(r.name), setIconText(vwEl("span", "d"), "sword", r.damage));
+    nm.append(document.createTextNode(r.name));
+    vwDmgSpans(nm, r);
     row.append(nm, vwEl("div", "v", r.text));
     sec.append(row);
   });
@@ -281,3 +282,14 @@ function vwPrint() {
     if (e.key === "Escape" && !el("vwImgDialog").classList.contains("hidden")) vwCloseImg();
   });
 })();
+
+// ダメージ式の表示（主＋追加。追加は名前つき）
+function vwDmgSpans(nm, r) {
+  if (r.damage) nm.append(setIconText(vwEl("span", "d"), "sword", r.damage));
+  (r.dmore || []).forEach((x) => {
+    const sp = setIconText(vwEl("span", "d"), "sword", "");
+    if (x.label) sp.append(vwEl("span", "dl", x.label));
+    sp.append(document.createTextNode(x.value));
+    nm.append(sp);
+  });
+}

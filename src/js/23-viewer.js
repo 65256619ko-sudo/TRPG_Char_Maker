@@ -41,6 +41,9 @@ function viewerCompute(f) {
       name: String(s.name).trim(),
       raw: String(s.value == null ? "" : s.value).trim(),
       damage: String(s.damage || "").trim(),
+      dmore: (Array.isArray(s.damageMore) ? s.damageMore : [])
+        .filter((x) => x && String(x.value || "").trim())
+        .map((x) => ({ label: String(x.label || "").trim(), value: String(x.value).trim() })),
       val: null,
       text: "",
       dice: false,
@@ -451,7 +454,7 @@ function renderViewer(c) {
         if (r.occ > 0) nm.append(vwEl("span", "tg occ", "職"));
         if (r.int > 0) nm.append(vwEl("span", "tg int", "興"));
         if (r.osMemo || r.osLines.length) nm.append(vwEl("span", "tg os", "成功時"));
-        if (r.damage) nm.append(setIconText(vwEl("span", "d"), "sword", r.damage));
+        vwDmgSpans(nm, r);
         if (!simple && pointMode) nm.append(vwSkillPt(r));
         row.append(nm, vwEl("div", "v", r.text));
         // タップで内訳（初期値・職業P・興味P・その他・成長記録）を開閉する

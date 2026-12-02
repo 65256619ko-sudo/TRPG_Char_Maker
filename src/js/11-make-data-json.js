@@ -79,7 +79,7 @@ function makeData(options = {}) {
       raw: r.querySelector(".skill-value").value.trim(),
       value: null,
     }))
-    .filter((x) => x.name && (x.raw || !x.row.querySelector(".damage-value").value.trim()));
+    .filter((x) => x.name && (x.raw || !rowHasDamage(x.row)));
   // 技能同士の参照を許可する（例：モーニングスター = 拳-20）。
   // 参照先が後ろの行にあっても解決できるよう、依存先が確定するまで繰り返す。
   const skillValues = { ...rolled, ...derived };
@@ -160,25 +160,24 @@ function makeData(options = {}) {
   const pushDmg = (r) => {
     if (dmgDone.has(r)) return;
     dmgDone.add(r);
-    const label = r.querySelector(".skill-name").value.trim() || "ダメージ判定";
-    const raw = r.querySelector(".damage-value").value.trim();
-    if (!raw) return;
-    try {
-      const src = options.standalonePalette
-        ? literalizeNames(raw, Object.fromEntries(skillRows.map((x) => [x.name, x.value])))
-        : hasEx
-          ? literalizeNames(raw, exVals)
-          : raw;
-      commands.push(
-        secretPrefixDmg(r) +
-          transformDamageFormula(src, rolled, derived, db, !options.standalonePalette) +
-          " 【" +
-          labelWithRefs(label) +
-          "】",
-      );
-    } catch (e) {
-      if (!options.allowInvalidDamage) throw e;
-    }
+    rowDamageList(r).forEach(({ label, value: raw }) => {
+      try {
+        const src = options.standalonePalette
+          ? literalizeNames(raw, Object.fromEntries(skillRows.map((x) => [x.name, x.value])))
+          : hasEx
+            ? literalizeNames(raw, exVals)
+            : raw;
+        commands.push(
+          secretPrefixDmg(r) +
+            transformDamageFormula(src, rolled, derived, db, !options.standalonePalette) +
+            " 【" +
+            labelWithRefs(label) +
+            "】",
+        );
+      } catch (e) {
+        if (!options.allowInvalidDamage) throw e;
+      }
+    });
   };
   skillRows.forEach((item) => {
     const excluded = !options.standalonePalette && skillStatusExcluded(item.row);
