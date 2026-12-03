@@ -173,6 +173,7 @@ document.getElementById("backupAll").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 document.getElementById("restoreAll").onclick = () => document.getElementById("backupFile").click();
+document.getElementById("openShareLink").onclick = () => openShareFromPaste();
 // ホームの「読み込み」：選んだファイルの中身を見て、バックアップ／ココフォリアのJSON／いあきゃらのテキストを自動で判別する
 function detectHomeFile(text) {
   const t = String(text || "").replace(/^\uFEFF/, "");

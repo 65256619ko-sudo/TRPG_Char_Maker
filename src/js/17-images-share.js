@@ -204,17 +204,42 @@ async function shareLink() {
 }
 // リンクから開いたとき：確認してから、新規キャラクターとして取り込む
 async function handleShareHash() {
-  const m = location.hash.match(/^#c=([A-Za-z0-9_-]+)$/);
-  if (!m) return;
-  const clear = () => {
+  const code = extractShareCode(location.hash);
+  if (!code || !/^#c=/.test(location.hash.replace(/\s+/g, ""))) return;
+  await openShareCode(code, () => {
     try {
       history.replaceState(null, "", location.pathname + location.search);
     } catch (e) {
       location.hash = "";
     }
-  };
+  });
+}
+// ホームの「共有リンクを開く」：LINEなどで届いたリンクを貼り付けて開く（途中で切れたり空白が入っていてもよい）
+async function openShareFromPaste() {
+  const r = await askDialog({
+    title: "共有リンクを貼り付け",
+    desc: "届いたリンク（または、その文字列）を貼ってください。途中に空白や改行が入っていても読み取ります。",
+    value: "",
+    okText: "開く",
+  });
+  if (r === null) return;
+  const code = extractShareCode(r);
+  if (!code) {
+    toast("共有リンクが見つかりません。「#c=」から後ろが含まれているか確認してください");
+    return;
+  }
+  await openShareCode(code, () => {});
+}
+// 貼り付けた文字から共有コードを取り出す。LINEなどで途中に空白・改行が入ったり、前後に文章がついていても読めるようにする
+function extractShareCode(text) {
+  const t = String(text || "").replace(/[\s\u3000\u200b]+/g, "");
+  const m = t.match(/#c=([A-Za-z0-9_-]+)/) || t.match(/[?&]c=([A-Za-z0-9_-]{20,})/) || t.match(/^([dzr][A-Za-z0-9_-]{20,})$/);
+  return m ? m[1] : null;
+}
+// 共有コードを確認つきで新規キャラクターとして開く（clear：URLの#以降を消す）
+async function openShareCode(code, clear) {
   try {
-    const obj = JSON.parse(await unpackShare(m[1]));
+    const obj = JSON.parse(await unpackShare(code));
     const d = obj.data || {};
     const nm = String(d.name || "名前なし").slice(0, 40);
     clear();
