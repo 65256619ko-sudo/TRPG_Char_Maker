@@ -25,6 +25,8 @@ function cardActionList(c, removeFrom) {
     { id: "viewer", label: "閲覧", ic: "eye", run: () => showViewer(c.id) },
     { id: "output", label: "出力", ic: "outbox", run: () => openOutputDialog(c.id) },
     { id: "growth", label: "成長", ic: "growth", run: () => openCardGrowth(c.id) },
+    { id: "sharelink", label: "共有リンク", ic: "link", run: () => cardShare(c.id, "link") },
+    { id: "sharefile", label: "共有ファイル", ic: "share", run: () => cardShare(c.id, "file") },
     { id: "json", label: "JSONコピー", ic: "copy", run: () => copyCharacterJSON(c) },
     {
       id: "dup",
@@ -134,6 +136,25 @@ function cardUnloadBackground(st, keepRollMode) {
   document.getElementById("editingLabel").textContent = st.label;
   savedSnap = st.saved;
   setDirtyUI(st.dirty);
+}
+// ホームのカードから共有（編集画面を開かずに、このキャラを一時的に読み込んで共有する）
+// mode: "link"＝共有リンクをコピー／"file"＝画像つきの共有ファイル
+let cardShareBusy = false;
+async function cardShare(id, mode) {
+  const c = cardRecord(id);
+  if (!c || cardShareBusy) return;
+  cardShareBusy = true;
+  const st = cardLoadBackground(c);
+  try {
+    await new Promise((r) => setTimeout(r, 0));
+    if (mode === "file") await shareWithImages();
+    else await shareLink();
+  } catch (e) {
+    toast("共有できませんでした：" + (e.message || String(e)));
+  } finally {
+    cardUnloadBackground(st);
+    cardShareBusy = false;
+  }
 }
 // 成長記録：閉じたときに、変わっていればそのキャラへ保存して一覧を更新する
 function openCardGrowth(id) {

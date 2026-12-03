@@ -155,7 +155,7 @@ function makeCharacterCard(c, opts) {
   more.setAttribute("aria-label", "その他の操作");
   more.setAttribute("aria-haspopup", "menu");
   more.onclick = () => openCardMenu(more, c, opts.removeFrom);
-  sub.append(...[mk("del"), rm, der, mk("dup"), mk("output"), mk("growth"), more].filter(Boolean));
+  sub.append(...[mk("del"), rm, der, mk("dup"), mk("output"), mk("growth"), mk("sharelink"), mk("sharefile"), more].filter(Boolean));
   mainRow.append(vwb, edit);
   actions.append(sub, mainRow);
   card.dataset.cid = c.id;
