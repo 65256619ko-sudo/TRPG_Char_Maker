@@ -13182,10 +13182,15 @@ async function copyText(t) {
   }
 }
 const SHARE_LINK_MAX = 9000;
+// 共有リンクの土台のURL。公開ページ（https）から開いているときはそのURL。ファイルとして開いているとき（file://）は、LINEなどで押せないので公開ページのURLを使う
+const SHARE_PUBLIC_URL = "https://65256619ko-sudo.github.io/TRPG_Char_Maker/";
+function shareBaseUrl() {
+  return /^https?:$/.test(location.protocol) ? location.href.split("#")[0] : SHARE_PUBLIC_URL;
+}
 async function shareLink() {
   try {
     await askShareSecret();
-    const base = location.href.split("#")[0];
+    const base = shareBaseUrl();
     // 画像：未公開のものがあれば、確認してアップロード→公開URLで共有（リンクが短く、全部の画像が入る）。しなければ、小さい1枚だけ付ける
     let uploadNote = "";
     const pending = currentImageList.filter((id) => !issuedUrlOf(id));
@@ -13235,7 +13240,6 @@ async function shareLink() {
       "）" +
       uploadNote;
     if (link.length > SHARE_LINK_MAX) msg += "。長いので、送れない場合は「画像つきで共有（ファイル）」を使ってください";
-    else if (location.protocol === "file:") msg += "。ただし、このツールをURLで公開していないと、友達は開けません";
     toast(msg);
   } catch (e) {
     toast("共有リンクを作れません：" + (e.message || String(e)));
