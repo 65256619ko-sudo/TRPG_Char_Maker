@@ -71,7 +71,7 @@ function makeData(options = {}) {
   commands.push(rollCommandPrefix() + "<=" + ref("アイデア") + " 【アイデア】");
   commands.push(rollCommandPrefix() + "<=" + ref("幸運") + " 【幸運】");
   commands.push(rollCommandPrefix() + "<=" + ref("知識") + " 【知識】");
-  commands.push(rollCommandPrefix() + "<=" + ref("回避") + " 【回避】");
+  if (!dodgeSkillRow()) commands.push(rollCommandPrefix() + "<=" + ref("回避") + " 【回避】"); // 技能欄に回避の行があれば、そちらの行から出す
   const skillRows = [...skills.querySelectorAll(".row")]
     .map((r) => ({
       row: r,
@@ -181,6 +181,10 @@ function makeData(options = {}) {
   };
   skillRows.forEach((item) => {
     const excluded = !options.standalonePalette && skillStatusExcluded(item.row);
+    if (item.name === "回避") {
+      const di = extrasResolved.findIndex((x) => x.label === "回避"); // 基本ステータスの回避は、技能の回避に置き換える（二重に出さない）
+      if (di >= 0) extrasResolved.splice(di, 1);
+    }
     if (!excluded) extrasResolved.push({ label: item.name, value: item.value, max: item.value });
     // ダイスを含む式は従来どおり計算結果を出力し、通常の参照式は元の式へ展開する。
     // 成功値にダイス式（例：50+1d50）があっても、計算結果はステータス（技能名のラベル）に入れ、パレットはその {技能名} を参照する。

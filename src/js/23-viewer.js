@@ -92,6 +92,15 @@ function viewerCompute(f) {
   rows.forEach((r) => {
     if (!r.raw) r.text = "—";
   });
+  // 技能欄に「回避」の行があれば、基本ステータスの回避の値はその行の値にそろえる
+  {
+    const dk = rows.find((r) => r.name === "回避" && r.val != null),
+      dd = derived.find((d) => d.name === "回避");
+    if (dk && dd) {
+      dd.value = String(dk.val);
+      ctx["回避"] = dk.val;
+    }
+  }
   let db = "";
   const ov = String(f.dbOverride || "").trim();
   if (ov) db = ov.replace(/\s+/g, "");

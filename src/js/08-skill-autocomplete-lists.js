@@ -96,6 +96,31 @@ function removeBlankSkillRows() {
     if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value") && !rowHasDamage(r)) r.remove();
   });
 }
+// 技能欄に「回避」の行があるか（成功値が入っているもの）。あれば、その値が基本ステータスの回避より優先される
+function dodgeSkillRow() {
+  return (
+    [...skills.querySelectorAll(".row")].find(
+      (r) => r.querySelector(".skill-name").value.trim() === "回避" && r.querySelector(".skill-value").value.trim(),
+    ) || null
+  );
+}
+// 基本技能の「回避」：基本ステータスの回避（DEX×2）を整え、技能欄にも「回避」の行（初期値 DEX*2）を足す。職業P・興味Pはこの行に振る
+function applyDodgeSkill() {
+  const ex = [...skills.querySelectorAll(".row")].find((r) => r.querySelector(".skill-name").value.trim() === "回避");
+  if (ex) {
+    const v = ex.querySelector(".skill-value");
+    if (!v.value.trim()) {
+      ex.querySelector(".skill-base").value = "DEX*2";
+      v.value = "DEX*2";
+      recalcSkillRow(ex);
+      return true;
+    }
+    return false;
+  }
+  removeBlankSkillRows();
+  addSkill("回避", "DEX*2", { base: "DEX*2" });
+  return true;
+}
 function applyDodge(quiet) {
   const row = [...derivedStatuses.querySelectorAll(".derived-row")].find((r) => r.dataset.derivedName === "回避");
   if (row) {
@@ -109,7 +134,7 @@ function applyDodge(quiet) {
 function applyPresetItem(item) {
   if (item.dodge) {
     applyDodge(true);
-    return true;
+    return applyDodgeSkill();
   }
   let added = false;
   if (item.skill != null) {

@@ -24,6 +24,18 @@ function updateDerivedPreviews(baseValues = readBase(), notify = false) {
     try {
       const value = /[A-Za-z]/.test(formula) ? resolveExpr(formula, baseValues) : rollFormula(formula);
       out.textContent = String(value);
+      if (name === "回避") {
+        const dk = dodgeSkillRow();
+        if (dk) {
+          // 技能欄に回避の行があるときは、その値が使われる
+          const sv = dk.querySelector(".skill-value").value.trim();
+          let shown = sv;
+          try {
+            if (/[A-Za-z]/.test(sv)) shown = String(resolveExpr(sv, baseValues));
+          } catch (e) {}
+          out.textContent = shown + "（技能欄の回避）";
+        }
+      }
       out.classList.remove("pending");
       applied++;
     } catch (e) {
@@ -362,9 +374,13 @@ function makeRawData() {
   const commands = [];
   commands.push("1d100<={SAN} 【正気度ロール】");
   ["アイデア", "幸運", "知識", "回避"].forEach((n, i) => {
-    const fallback = ["INT*5", "POW*5", "EDU*5", "DEX*2"][i];
+    if (n === "回避" && dodgeSkillRow()) return; // 技能欄に回避の行があれば、そちらの行から出す
     commands.push(rollCommandPrefix() + "<={" + n + "} 【" + n + "】");
   });
+  if (dodgeSkillRow()) {
+    const di = status.findIndex((x) => x.label === "回避"); // 基本ステータスの回避は、技能の回避に置き換える（二重に出さない）
+    if (di >= 0) status.splice(di, 1);
+  }
   skills.querySelectorAll(".row").forEach((r) => {
     const n = r.querySelector(".skill-name").value.trim();
     const raw = r.querySelector(".skill-value").value.trim();

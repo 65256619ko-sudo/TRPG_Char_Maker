@@ -313,15 +313,9 @@ function parseIacharaText(text) {
     if (diff) oth += diff; // 合計と合わない分は「その他」に寄せる
     out.skills.push({ name: m[1].trim(), total, base, occ, int, other: oth });
   });
-  const dg = out.skills.findIndex((x) => x.name === "回避");
-  if (dg >= 0) {
-    out.dodge = out.skills[dg].total;
-    out.dodgeRow = out.skills[dg];
-    out.skills.splice(dg, 1);
-  }
+  // 回避は、ほかの技能と同じ「技能の行」として取り込む（職業P・興味Pを振れる）。基本ステータスの回避より、この行の値が優先される
   out.hasPoints =
     out.skills.some((x) => x.occ || x.int) ||
-    !!(out.dodgeRow && (out.dodgeRow.occ || out.dodgeRow.int)) ||
     out.occTotal > 0 ||
     out.intTotal > 0;
   // 武器：見出し行の列位置（右揃え）から、名前・成功率・ダメージ・射程・攻撃回数・装弾数・耐久力・故障その他を読み分ける
@@ -433,7 +427,6 @@ function importIacharaText(text) {
   Object.keys(dmap).forEach((k) => {
     if (p.stats[k]) dv[dmap[k]] = p.stats[k].cur;
   });
-  if (p.dodge != null) dv["回避"] = p.dodge;
   derivedStatuses.querySelectorAll(".derived-row").forEach((r) => {
     const n = r.dataset.derivedName,
       def = derivedDefinitions.find((d) => d.name === n),
@@ -445,12 +438,7 @@ function importIacharaText(text) {
         auto = Number(resolveExpr(inp.value, nums));
       } catch (e) {}
       if (auto !== dv[n]) {
-        // 回避は「DEX*2＋振ったポイント」の式にしておく（DEXが変わっても追従する）
-        const dr = p.dodgeRow;
-        if (n === "回避" && dr && nums.DEX != null && dr.base === nums.DEX * 2) {
-          const add = dr.occ + dr.int + dr.other;
-          inp.value = "DEX*2" + (add ? "+" + add : "");
-        } else inp.value = String(dv[n]);
+        inp.value = String(dv[n]);
       }
     }
   });
@@ -465,8 +453,10 @@ function importIacharaText(text) {
   }
   // 技能（初期値・職業P・興味P・その他に分けて入れる。成長分はその他へ）
   p.skills.forEach((k) => {
-    addSkill(k.name, String(k.total), {
-      base: String(k.base),
+    // 回避の初期値がDEX×2のときは、式のままにしておく（DEXが変わっても追従する）
+    const dodgeBase = k.name === "回避" && nums.DEX != null && k.base === nums.DEX * 2;
+    addSkill(k.name, dodgeBase && !k.occ && !k.int && !k.other ? "DEX*2" : String(k.total), {
+      base: dodgeBase ? "DEX*2" : String(k.base),
       occ: k.occ ? String(k.occ) : "",
       int: k.int ? String(k.int) : "",
       other: k.other ? String(k.other) : "",

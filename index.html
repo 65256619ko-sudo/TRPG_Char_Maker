@@ -9138,6 +9138,31 @@ function removeBlankSkillRows() {
     if (!f(".skill-name") && !f(".skill-value") && !f(".damage-value") && !rowHasDamage(r)) r.remove();
   });
 }
+// 技能欄に「回避」の行があるか（成功値が入っているもの）。あれば、その値が基本ステータスの回避より優先される
+function dodgeSkillRow() {
+  return (
+    [...skills.querySelectorAll(".row")].find(
+      (r) => r.querySelector(".skill-name").value.trim() === "回避" && r.querySelector(".skill-value").value.trim(),
+    ) || null
+  );
+}
+// 基本技能の「回避」：基本ステータスの回避（DEX×2）を整え、技能欄にも「回避」の行（初期値 DEX*2）を足す。職業P・興味Pはこの行に振る
+function applyDodgeSkill() {
+  const ex = [...skills.querySelectorAll(".row")].find((r) => r.querySelector(".skill-name").value.trim() === "回避");
+  if (ex) {
+    const v = ex.querySelector(".skill-value");
+    if (!v.value.trim()) {
+      ex.querySelector(".skill-base").value = "DEX*2";
+      v.value = "DEX*2";
+      recalcSkillRow(ex);
+      return true;
+    }
+    return false;
+  }
+  removeBlankSkillRows();
+  addSkill("回避", "DEX*2", { base: "DEX*2" });
+  return true;
+}
 function applyDodge(quiet) {
   const row = [...derivedStatuses.querySelectorAll(".derived-row")].find((r) => r.dataset.derivedName === "回避");
   if (row) {
@@ -9151,7 +9176,7 @@ function applyDodge(quiet) {
 function applyPresetItem(item) {
   if (item.dodge) {
     applyDodge(true);
-    return true;
+    return applyDodgeSkill();
   }
   let added = false;
   if (item.skill != null) {
@@ -9991,6 +10016,18 @@ function updateDerivedPreviews(baseValues = readBase(), notify = false) {
     try {
       const value = /[A-Za-z]/.test(formula) ? resolveExpr(formula, baseValues) : rollFormula(formula);
       out.textContent = String(value);
+      if (name === "回避") {
+        const dk = dodgeSkillRow();
+        if (dk) {
+          // 技能欄に回避の行があるときは、その値が使われる
+          const sv = dk.querySelector(".skill-value").value.trim();
+          let shown = sv;
+          try {
+            if (/[A-Za-z]/.test(sv)) shown = String(resolveExpr(sv, baseValues));
+          } catch (e) {}
+          out.textContent = shown + "（技能欄の回避）";
+        }
+      }
       out.classList.remove("pending");
       applied++;
     } catch (e) {
@@ -10329,9 +10366,13 @@ function makeRawData() {
   const commands = [];
   commands.push("1d100<={SAN} 【正気度ロール】");
   ["アイデア", "幸運", "知識", "回避"].forEach((n, i) => {
-    const fallback = ["INT*5", "POW*5", "EDU*5", "DEX*2"][i];
+    if (n === "回避" && dodgeSkillRow()) return; // 技能欄に回避の行があれば、そちらの行から出す
     commands.push(rollCommandPrefix() + "<={" + n + "} 【" + n + "】");
   });
+  if (dodgeSkillRow()) {
+    const di = status.findIndex((x) => x.label === "回避"); // 基本ステータスの回避は、技能の回避に置き換える（二重に出さない）
+    if (di >= 0) status.splice(di, 1);
+  }
   skills.querySelectorAll(".row").forEach((r) => {
     const n = r.querySelector(".skill-name").value.trim();
     const raw = r.querySelector(".skill-value").value.trim();
@@ -10471,7 +10512,7 @@ function makeData(options = {}) {
   commands.push(rollCommandPrefix() + "<=" + ref("アイデア") + " 【アイデア】");
   commands.push(rollCommandPrefix() + "<=" + ref("幸運") + " 【幸運】");
   commands.push(rollCommandPrefix() + "<=" + ref("知識") + " 【知識】");
-  commands.push(rollCommandPrefix() + "<=" + ref("回避") + " 【回避】");
+  if (!dodgeSkillRow()) commands.push(rollCommandPrefix() + "<=" + ref("回避") + " 【回避】"); // 技能欄に回避の行があれば、そちらの行から出す
   const skillRows = [...skills.querySelectorAll(".row")]
     .map((r) => ({
       row: r,
@@ -10581,6 +10622,10 @@ function makeData(options = {}) {
   };
   skillRows.forEach((item) => {
     const excluded = !options.standalonePalette && skillStatusExcluded(item.row);
+    if (item.name === "回避") {
+      const di = extrasResolved.findIndex((x) => x.label === "回避"); // 基本ステータスの回避は、技能の回避に置き換える（二重に出さない）
+      if (di >= 0) extrasResolved.splice(di, 1);
+    }
     if (!excluded) extrasResolved.push({ label: item.name, value: item.value, max: item.value });
     // ダイスを含む式は従来どおり計算結果を出力し、通常の参照式は元の式へ展開する。
     // 成功値にダイス式（例：50+1d50）があっても、計算結果はステータス（技能名のラベル）に入れ、パレットはその {技能名} を参照する。
@@ -16151,6 +16196,15 @@ function viewerCompute(f) {
   rows.forEach((r) => {
     if (!r.raw) r.text = "—";
   });
+  // 技能欄に「回避」の行があれば、基本ステータスの回避の値はその行の値にそろえる
+  {
+    const dk = rows.find((r) => r.name === "回避" && r.val != null),
+      dd = derived.find((d) => d.name === "回避");
+    if (dk && dd) {
+      dd.value = String(dk.val);
+      ctx["回避"] = dk.val;
+    }
+  }
   let db = "";
   const ov = String(f.dbOverride || "").trim();
   if (ov) db = ov.replace(/\s+/g, "");
@@ -16941,15 +16995,9 @@ function parseIacharaText(text) {
     if (diff) oth += diff; // 合計と合わない分は「その他」に寄せる
     out.skills.push({ name: m[1].trim(), total, base, occ, int, other: oth });
   });
-  const dg = out.skills.findIndex((x) => x.name === "回避");
-  if (dg >= 0) {
-    out.dodge = out.skills[dg].total;
-    out.dodgeRow = out.skills[dg];
-    out.skills.splice(dg, 1);
-  }
+  // 回避は、ほかの技能と同じ「技能の行」として取り込む（職業P・興味Pを振れる）。基本ステータスの回避より、この行の値が優先される
   out.hasPoints =
     out.skills.some((x) => x.occ || x.int) ||
-    !!(out.dodgeRow && (out.dodgeRow.occ || out.dodgeRow.int)) ||
     out.occTotal > 0 ||
     out.intTotal > 0;
   // 武器：見出し行の列位置（右揃え）から、名前・成功率・ダメージ・射程・攻撃回数・装弾数・耐久力・故障その他を読み分ける
@@ -17061,7 +17109,6 @@ function importIacharaText(text) {
   Object.keys(dmap).forEach((k) => {
     if (p.stats[k]) dv[dmap[k]] = p.stats[k].cur;
   });
-  if (p.dodge != null) dv["回避"] = p.dodge;
   derivedStatuses.querySelectorAll(".derived-row").forEach((r) => {
     const n = r.dataset.derivedName,
       def = derivedDefinitions.find((d) => d.name === n),
@@ -17073,12 +17120,7 @@ function importIacharaText(text) {
         auto = Number(resolveExpr(inp.value, nums));
       } catch (e) {}
       if (auto !== dv[n]) {
-        // 回避は「DEX*2＋振ったポイント」の式にしておく（DEXが変わっても追従する）
-        const dr = p.dodgeRow;
-        if (n === "回避" && dr && nums.DEX != null && dr.base === nums.DEX * 2) {
-          const add = dr.occ + dr.int + dr.other;
-          inp.value = "DEX*2" + (add ? "+" + add : "");
-        } else inp.value = String(dv[n]);
+        inp.value = String(dv[n]);
       }
     }
   });
@@ -17093,8 +17135,10 @@ function importIacharaText(text) {
   }
   // 技能（初期値・職業P・興味P・その他に分けて入れる。成長分はその他へ）
   p.skills.forEach((k) => {
-    addSkill(k.name, String(k.total), {
-      base: String(k.base),
+    // 回避の初期値がDEX×2のときは、式のままにしておく（DEXが変わっても追従する）
+    const dodgeBase = k.name === "回避" && nums.DEX != null && k.base === nums.DEX * 2;
+    addSkill(k.name, dodgeBase && !k.occ && !k.int && !k.other ? "DEX*2" : String(k.total), {
+      base: dodgeBase ? "DEX*2" : String(k.base),
       occ: k.occ ? String(k.occ) : "",
       int: k.int ? String(k.int) : "",
       other: k.other ? String(k.other) : "",
