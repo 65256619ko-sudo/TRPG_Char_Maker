@@ -13182,6 +13182,7 @@ async function copyText(t) {
   }
 }
 const SHARE_LINK_MAX = 9000;
+const SHARE_LINK_SOFT = 2000; // これより長いと、LINEなどで押せなくなることがあるので、短くするか聞く
 // 共有リンクの土台のURL。公開ページ（https）から開いているときはそのURL。ファイルとして開いているとき（file://）は、LINEなどで押せないので公開ページのURLを使う
 const SHARE_PUBLIC_URL = "https://65256619ko-sudo.github.io/TRPG_Char_Maker/";
 function shareBaseUrl() {
@@ -13210,6 +13211,29 @@ async function shareLink() {
     let obj = await buildShareObject(112, !allUrl),
       link = base + "#c=" + (await packShare(JSON.stringify(obj))),
       withImg = !!(obj.toolImages && obj.toolImages.length);
+    // 長いリンクは、LINEなどで「押せるリンク」にならないことがある。メモ欄（プロフィール・記録など）と追加情報を省いた短いリンクも選べる
+    if (link.length > SHARE_LINK_SOFT && link.length <= SHARE_LINK_MAX) {
+      const lite = JSON.parse(JSON.stringify(obj));
+      if (lite.data) lite.data.memo = "";
+      delete lite.toolExtra;
+      const liteLink = base + "#c=" + (await packShare(JSON.stringify(lite)));
+      if (liteLink.length < link.length - 200) {
+        const r = await askDialog({
+          title: "リンクが長めです（" + link.length + "文字）",
+          desc:
+            "LINEなどでは、長いリンクは押せないことがあります。メモ欄（プロフィール・記録・ロックメモなど）と追加情報を省くと、約" +
+            liteLink.length +
+            "文字になります。能力値・技能・チャパレは入ります。",
+          okText: "省いて短くする",
+          cancelText: "そのまま",
+        });
+        if (r !== null) {
+          obj = lite;
+          link = liteLink;
+          uploadNote += "（メモ欄・追加情報は含めていません）";
+        }
+      }
+    }
     if (link.length > SHARE_LINK_MAX && withImg) {
       delete obj.toolImages;
       delete obj.toolImageActive;
