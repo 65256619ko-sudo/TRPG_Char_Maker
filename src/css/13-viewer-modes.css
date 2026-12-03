@@ -72,12 +72,23 @@
 #vwImgDialog.hidden {
   display: none !important;
 }
-#vwImgPreview {
+#vwImgList {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 12px;
+}
+.vw-img-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.vw-img-preview {
   display: block;
   width: 100%;
   max-width: 480px;
   height: auto;
-  margin: 8px auto 12px;
   border: 1px solid #3a4580;
   border-radius: 8px;
   background: #0d1020;

@@ -1,8 +1,6 @@
 // ===== 閲覧モードの改善：シンプル／くわしく、確認印、戦闘欄、画像・PDFでの書き出し =====
 // 起動時に呼ばれるものはないので、トップレベルの var / function だけで書く。
 var vwCur = null; // いま閲覧しているキャラ（{name, form}）。モード切替で描き直すために覚えておく
-var vwImgUrl = "";
-var vwImgBlob = null;
 
 function vwGetMode() {
   try {
@@ -141,9 +139,16 @@ function vwSkillPt(r) {
 }
 
 // ----- 画像にする -----
-function vwFileName(ext) {
-  const n = ((vwCur && vwCur.name) || "character").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) || "character";
-  return n + "." + ext;
+// 長いキャラは、区切りのよい所で複数枚に分ける（1枚が長すぎると、端末によって途切れるため）。
+// 閉じている項目（外見・生活など）も開いた状態で入れる。
+var vwImgUrls = [];
+var vwImgBlobs = [];
+var VW_PAGE_W = 480;
+var VW_PAGE_H = 2400; // 1枚の高さの目安（px。書き出しは2倍まで拡大）
+
+function vwFileName(ext, i, n) {
+  const base = ((vwCur && vwCur.name) || "character").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) || "character";
+  return base + (n > 1 ? "_" + (i + 1) : "") + "." + ext;
 }
 async function vwToDataUrl(src) {
   const r = await fetch(src);
@@ -164,15 +169,26 @@ function vwCollectCss() {
   }
   return css;
 }
-async function vwRenderPng() {
-  const W = 480;
-  const src = document.getElementById("viewerBody");
+function vwPageStyle(H) {
   const cs = getComputedStyle(document.body);
+  const bg = cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : "#0d1020";
+  return (
+    "width:" + VW_PAGE_W + "px;box-sizing:border-box;padding:12px;background:" + bg + ";color:" + cs.color + ";font-family:" + cs.fontFamily + ";font-size:" + cs.fontSize + ";line-height:" + cs.lineHeight + ";" +
+    (H ? "height:" + H + "px;" : "")
+  );
+}
+function vwMakeWrap() {
   const wrap = document.createElement("div");
   wrap.className = document.body.className.replace(/\bhidden\b/g, "");
-  wrap.style.cssText = "position:fixed;left:-99999px;top:0;width:" + W + "px;box-sizing:border-box;padding:12px;background:" + (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : "#0d1020") + ";color:" + cs.color + ";font-family:" + cs.fontFamily + ";font-size:" + cs.fontSize + ";line-height:" + cs.lineHeight + ";";
+  wrap.style.cssText = "position:fixed;left:-99999px;top:0;" + vwPageStyle(0);
+  return wrap;
+}
+// 画面に出ている #viewerBody を、書き出し用に整えた複製にする（道具を外す・画像をデータURLに・閉じた項目を開く）
+async function vwPrepareClone() {
+  const src = document.getElementById("viewerBody");
   const clone = src.cloneNode(true);
   clone.querySelectorAll(".vw-noexport, .vw-tools, .vw-cats").forEach((e) => e.remove());
+  clone.querySelectorAll("details").forEach((d) => d.setAttribute("open", ""));
   const origImgs = [...src.querySelectorAll("img")];
   const cloneImgs = [...clone.querySelectorAll("img")];
   for (let i = 0; i < cloneImgs.length; i++) {
@@ -183,46 +199,117 @@ async function vwRenderPng() {
       cloneImgs[i].remove();
     }
   }
-  wrap.append(clone);
+  return clone;
+}
+// 高さの目安を測りながら、limit に収まる単位に分ける。大きすぎる要素は中身を分けて、外枠だけ複製して持たせる。
+// 戻り値：[{node, h}]（node は複製。h はその高さ）
+function vwUnits(el, limit) {
+  const r = el.getBoundingClientRect();
+  const cs = getComputedStyle(el);
+  const h = r.height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+  const kids = [...el.children];
+  if (h <= limit || !kids.length) return [{ node: el.cloneNode(true), h }];
+  const pieces = [];
+  let shell = el.cloneNode(false),
+    cur = 0,
+    count = 0;
+  const flush = () => {
+    if (count) pieces.push({ node: shell, h: cur + 24 });
+    shell = el.cloneNode(false);
+    cur = 0;
+    count = 0;
+  };
+  kids.forEach((k) => {
+    vwUnits(k, limit).forEach((u) => {
+      if (count && cur + u.h > limit) flush();
+      shell.append(u.node);
+      cur += u.h;
+      count++;
+    });
+  });
+  flush();
+  return pieces;
+}
+// 組み立てた1枚分の要素（wrap）をPNGにする
+async function vwWrapToPng(wrap) {
   document.body.append(wrap);
   try {
-    const H = Math.ceil(wrap.scrollHeight);
+    const H = Math.max(40, Math.ceil(wrap.scrollHeight));
     wrap.removeAttribute("style");
-    wrap.style.cssText = "width:" + W + "px;height:" + H + "px;box-sizing:border-box;padding:12px;background:" + (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" ? cs.backgroundColor : "#0d1020") + ";color:" + cs.color + ";font-family:" + cs.fontFamily + ";font-size:" + cs.fontSize + ";line-height:" + cs.lineHeight + ";";
+    wrap.style.cssText = vwPageStyle(H);
     wrap.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
     const xhtml = new XMLSerializer().serializeToString(wrap);
     const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"><foreignObject x="0" y="0" width="100%" height="100%"><style>' + vwCollectCss().replace(/]]>/g, "]] >") + "</style>" + xhtml + "</foreignObject></svg>";
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + VW_PAGE_W + '" height="' + H + '"><foreignObject x="0" y="0" width="100%" height="100%"><style>' + vwCollectCss().replace(/]]>/g, "]] >") + "</style>" + xhtml + "</foreignObject></svg>";
     const img = new Image();
     await new Promise((res, rej) => {
       img.onload = res;
       img.onerror = () => rej(new Error("画像の組み立てに失敗しました"));
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     });
-    const scale = Math.max(1, Math.min(2, 12000 / H));
+    const scale = Math.max(1, Math.min(2, 8000 / H));
     const cv = document.createElement("canvas");
-    cv.width = Math.round(W * scale);
+    cv.width = Math.round(VW_PAGE_W * scale);
     cv.height = Math.round(H * scale);
-    const ctx = cv.getContext("2d");
-    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
     return await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("画像を書き出せませんでした"))), "image/png"));
   } finally {
     wrap.remove();
   }
 }
+// 閲覧画面を、1枚または複数枚のPNGにする
+async function vwRenderPages() {
+  const clone = await vwPrepareClone();
+  const probe = vwMakeWrap();
+  probe.append(clone);
+  document.body.append(probe);
+  let units;
+  try {
+    units = vwUnits(clone, VW_PAGE_H);
+  } finally {
+    probe.remove();
+  }
+  // units は {node, h}。1枚ぶんずつまとめる（clone 自体を分けた場合は、1つ1つが #viewerBody の殻つきの1枚）
+  const blobs = [];
+  for (const u of units) {
+    const wrap = vwMakeWrap();
+    wrap.append(u.node);
+    blobs.push(await vwWrapToPng(wrap));
+  }
+  return blobs;
+}
 async function vwExportImage() {
   if (!vwCur) return;
   toast("画像を作っています…");
   try {
-    const blob = await vwRenderPng();
-    if (vwImgUrl) URL.revokeObjectURL(vwImgUrl);
-    vwImgBlob = blob;
-    vwImgUrl = URL.createObjectURL(blob);
-    document.getElementById("vwImgPreview").src = vwImgUrl;
+    const blobs = await vwRenderPages();
+    vwClearImgs();
+    vwImgBlobs = blobs;
+    vwImgUrls = blobs.map((b) => URL.createObjectURL(b));
+    const list = document.getElementById("vwImgList");
+    list.textContent = "";
+    const n = blobs.length;
+    document.getElementById("vwImgHint").textContent = n > 1 ? "長いので、" + n + "枚に分けました。順に並べて使ってください。画像の長押しでも保存できます。" : "画像を長押ししても保存できます。";
+    vwImgUrls.forEach((u, i) => {
+      const fig = vwEl("div", "vw-img-item");
+      const im = document.createElement("img");
+      im.className = "vw-img-preview";
+      im.alt = "閲覧画面の画像 " + (i + 1) + "/" + n;
+      im.src = u;
+      fig.append(im);
+      if (n > 1) {
+        const b = vwEl("button", "small-btn", "この画像を保存（" + (i + 1) + "/" + n + "）");
+        b.type = "button";
+        b.onclick = () => vwSaveOne(i);
+        fig.append(b);
+      }
+      list.append(fig);
+    });
+    document.getElementById("vwImgSave").textContent = n > 1 ? "すべて保存（" + n + "枚）" : "画像を保存";
     let canShare = false;
     try {
-      const file = new File([blob], vwFileName("png"), { type: "image/png" });
-      canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      const files = blobs.map((b, i) => new File([b], vwFileName("png", i, n), { type: "image/png" }));
+      canShare = !!(navigator.canShare && navigator.canShare({ files }));
     } catch (e) {}
     document.getElementById("vwImgShare").classList.toggle("hidden", !canShare);
     document.getElementById("vwImgDialog").classList.remove("hidden");
@@ -230,17 +317,41 @@ async function vwExportImage() {
     toast("画像にできませんでした：" + (e.message || String(e)) + "。「印刷・PDF」をお使いください");
   }
 }
+function vwClearImgs() {
+  vwImgUrls.forEach((u) => URL.revokeObjectURL(u));
+  vwImgUrls = [];
+  vwImgBlobs = [];
+}
 function vwCloseImg() {
   document.getElementById("vwImgDialog").classList.add("hidden");
-  document.getElementById("vwImgPreview").removeAttribute("src");
-  if (vwImgUrl) URL.revokeObjectURL(vwImgUrl);
-  vwImgUrl = "";
-  vwImgBlob = null;
+  document.getElementById("vwImgList").textContent = "";
+  vwClearImgs();
+}
+function vwSaveOne(i) {
+  if (!vwImgUrls[i]) return;
+  const a = document.createElement("a");
+  a.href = vwImgUrls[i];
+  a.download = vwFileName("png", i, vwImgUrls.length);
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+async function vwSaveAll() {
+  const n = vwImgUrls.length;
+  for (let i = 0; i < n; i++) {
+    vwSaveOne(i);
+    if (i < n - 1) await new Promise((r) => setTimeout(r, 400)); // 続けて保存するとき、ブラウザに止められにくいよう少し間をあける
+  }
+  toast(n > 1 ? n + "枚の画像を保存しました" : "画像を保存しました");
 }
 function vwPrint() {
+  // 閉じている項目も開いて印刷し、終わったら元の開閉に戻す
+  const closed = [...document.querySelectorAll("#viewerBody details:not([open])")];
+  closed.forEach((d) => (d.open = true));
   document.body.classList.add("vw-printing");
   const done = () => {
     document.body.classList.remove("vw-printing");
+    closed.forEach((d) => (d.open = false));
     window.removeEventListener("afterprint", done);
   };
   window.addEventListener("afterprint", done);
@@ -260,20 +371,12 @@ function vwPrint() {
   el("vwImgDialog").addEventListener("click", (e) => {
     if (e.target === el("vwImgDialog")) vwCloseImg();
   });
-  el("vwImgSave").onclick = () => {
-    if (!vwImgUrl) return;
-    const a = document.createElement("a");
-    a.href = vwImgUrl;
-    a.download = vwFileName("png");
-    document.body.append(a);
-    a.click();
-    a.remove();
-    toast("画像を保存しました");
-  };
+  el("vwImgSave").onclick = vwSaveAll;
   el("vwImgShare").onclick = async () => {
-    if (!vwImgBlob) return;
+    if (!vwImgBlobs.length) return;
+    const n = vwImgBlobs.length;
     try {
-      await navigator.share({ files: [new File([vwImgBlob], vwFileName("png"), { type: "image/png" })], title: (vwCur && vwCur.name) || "" });
+      await navigator.share({ files: vwImgBlobs.map((b, i) => new File([b], vwFileName("png", i, n), { type: "image/png" })), title: (vwCur && vwCur.name) || "" });
     } catch (e) {
       if (e && e.name !== "AbortError") toast("共有できませんでした。「画像を保存」をお使いください");
     }
