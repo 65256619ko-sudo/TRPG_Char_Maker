@@ -80,18 +80,36 @@ async function streamBytes(kind, bytes) {
   w.close();
   return new Uint8Array(await new Response(S.readable).arrayBuffer());
 }
+// リンクを短くするための「辞書」。よく出る語（基本技能の名前・チャパレの定型文など）を、1文字（私用領域 U+E000〜）に置き換えてから圧縮する。
+// ★この一覧は「あとに足すだけ」。順番を変えたり途中を消したりすると、すでに配ったリンクが読めなくなる。
+const SHARE_DICT = ["こぶし", "キック", "頭突き", "組み付き", "マーシャルアーツ", "回避", "投擲", "拳銃", "サブマシンガン", "ショットガン", "マシンガン", "ライフル", "弓", "火炎放射器", "目星", "聞き耳", "図書館", "隠す", "隠れる", "忍び歩き", "跳躍", "登攀", "水泳", "運転", "操縦", "ナビゲート", "乗馬", "サバイバル", "重機械操作", "機械修理", "電気修理", "鍵開け", "追跡", "説得", "言いくるめ", "信用", "値切り", "母国語", "他の言語", "応急手当", "医学", "精神分析", "薬学", "心理学", "オカルト", "歴史", "クトゥルフ神話", "生物学", "地質学", "化学", "物理学", "天文学", "博物学", "考古学", "人類学", "法律", "経理", "コンピューター", "電子工学", "鑑定", "写真術", "製作", "芸術", "変装", "言語学", "CCB<={", "CCB<=", "】\\n", "【", "\\\"label\\\":", "\\\"value\\\":", "\\\"max\\\":", "一日の終わり", "アイデア", "幸運", "知識", "正気度ロール", "1d100<={SAN}", "C({SAN}*0.8) ", " × 5】", "ダメージ判定", "ダメージ", "1d3+DB", "1d6+DB", "1d4+DB", "toolExtra", "externalUrl", "initiative", "commands", "DB個数", "DB面", "DB符号"];
+function shareDictEncode(text) {
+  if (/[\uE000-\uE0FF]/.test(text)) return null; // 本文に私用領域の文字があるときは使わない（元に戻せなくなるため）
+  const order = SHARE_DICT.map((w, i) => i).sort((a, b) => SHARE_DICT[b].length - SHARE_DICT[a].length);
+  let t = text;
+  order.forEach((i) => {
+    t = t.split(SHARE_DICT[i]).join(String.fromCharCode(0xe000 + i));
+  });
+  return t;
+}
+function shareDictDecode(text) {
+  return text.replace(/[\uE000-\uE0FF]/g, (c) => SHARE_DICT[c.charCodeAt(0) - 0xe000] || c);
+}
+// 形式：d＝辞書＋圧縮（いまの形式）／z＝圧縮のみ／r＝そのまま（d・z・r のどれも読める。古いリンクもそのまま開く）
 async function packShare(text) {
-  const raw = new TextEncoder().encode(text);
   if (window.CompressionStream) {
     try {
-      return "z" + b64urlEncode(await streamBytes("z", raw));
+      const enc = shareDictEncode(text);
+      if (enc !== null) return "d" + b64urlEncode(await streamBytes("z", new TextEncoder().encode(enc)));
+      return "z" + b64urlEncode(await streamBytes("z", new TextEncoder().encode(text)));
     } catch (e) {}
   }
-  return "r" + b64urlEncode(raw);
+  return "r" + b64urlEncode(new TextEncoder().encode(text));
 }
 async function unpackShare(code) {
   const k = code[0],
     bytes = b64urlDecode(code.slice(1));
+  if (k === "d") return shareDictDecode(new TextDecoder().decode(await streamBytes("u", bytes)));
   if (k === "z") return new TextDecoder().decode(await streamBytes("u", bytes));
   if (k === "r") return new TextDecoder().decode(bytes);
   throw Error("リンクの形式が分かりません");
