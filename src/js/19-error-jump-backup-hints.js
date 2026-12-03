@@ -172,7 +172,7 @@ document.getElementById("backupAll").onclick = async () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-document.getElementById("restoreAll").onclick = () => document.getElementById("backupFile").click();
+document.getElementById("restoreAll").onclick = () => openImportHub({ kind: "home" });
 document.getElementById("openShareLink").onclick = () => openShareFromPaste();
 // ホームの「読み込み」：選んだファイルの中身を見て、バックアップ／ココフォリアのJSON／いあきゃらのテキストを自動で判別する
 function detectHomeFile(text) {
@@ -238,6 +238,10 @@ document.getElementById("backupFile").addEventListener("change", async (e) => {
   if (!f) return;
   e.target.value = ""; // 同じファイルをもう一度選べるように、選択の記憶はすぐ消す（「やめる」のあとも選び直せる）
   try {
+    if (isImageFile(f)) {
+      await openCharacterFromImage(f); // キャラ情報入りの画像
+      return;
+    }
     const r = detectHomeFile(await f.text());
     if (r.kind === "backup") await restoreBackupObject(r.obj);
     else if (r.kind === "json") importAsNewCharacter(r.text, "ココフォリアのJSON");
@@ -416,8 +420,8 @@ const GUIDE_GOALS = [
   { g: "チャットパレット", t: "ラベルごとに見出し行を入れたい", d: "―――― 戦闘 ―――― のように区切る", tab: "out", sel: "#paletteHeads", steps: ["「ラベル見出し行」をONにする", "チャパレ欄・コピー・JSONに見出しが入ります"], act: ["ONにする", () => { const c = document.getElementById("paletteHeads"); if (!c.checked) c.click(); }], k: "見出し ラベル 区切り" },
   { g: "チャットパレット", t: "成功時のメモも出したい", d: "技能ごとの成功時メモを出力に含める", tab: "out", sel: "#includeSuccessMemo", steps: ["「成功時のメモも出力」をONにする"], act: ["ONにする", () => { const c = document.getElementById("includeSuccessMemo"); if (!c.checked) c.click(); }], k: "成功時 メモ" },
   { g: "出力・共有", t: "ココフォリア用のJSONをコピーしたい", d: "キャラクターのコマ用", tab: "out", sel: "#copy", steps: ["「JSONコピー」を押す", "ココフォリアで貼り付ける"], act: ["コピーする", () => quickClick("copy")], k: "JSON ココフォリア コピー 出力" },
-  { g: "出力・共有", t: "友達にキャラを共有したい", d: "リンクまたはファイルで渡す", tab: "", sel: "#editorMore", steps: ["下の「その他」を開く", "「共有リンクをコピー」か「画像つきで共有（ファイル）」を選ぶ"], act: ["その他を開く", () => quickClick("editorMore")], k: "共有 リンク 友達 送る" },
-  { g: "出力・共有", t: "JSON・テキストを取り込みたい", d: "ココフォリア／いあきゃらから反映", tab: "", sel: "#editorMore", steps: ["「その他」→「JSON・テキストを反映」", "貼り付けて「反映」"], act: ["開く", () => quickClick("openJsonImport")], k: "取り込み インポート いあきゃら JSON 反映" },
+  { g: "出力・共有", t: "友達にキャラを共有したい", d: "リンクまたはファイルで渡す", tab: "", sel: "#editorMore", steps: ["下の「その他」→「共有・出力」を開く", "リンク・画像・ファイル・印刷から選ぶ"], act: ["開く", () => openShareHub({ kind: "editor" })], k: "共有 リンク 画像 友達 送る KP 印刷 PDF" },
+  { g: "出力・共有", t: "JSON・テキストを取り込みたい", d: "ココフォリア／いあきゃらから反映", tab: "", sel: "#editorMore", steps: ["「その他」→「反映・読み込み」", "「JSON・いあきゃらテキストを貼り付け」を選び、貼り付けて「反映」"], act: ["開く", () => openImportHub({ kind: "editor" })], k: "取り込み インポート いあきゃら JSON 反映 読み込み 画像 共有リンク" },
   { g: "遊ぶ・育てる", t: "シナリオ後の成長を記録したい", d: "成長・獲得物をシートに反映", tab: "", sel: "#editorMore", steps: ["「成長記録」を開く", "通ったシナリオと増えた技能を記録"], act: ["開く", () => quickClick("openGrowth")], k: "成長 記録 シナリオ 経験" },
   { g: "遊ぶ・育てる", t: "閲覧画面で見たい", d: "読み取り専用の見やすい表示", tab: "", sel: "#editorMore", steps: ["「閲覧で見る」を押す", "技能をタップするとダイスも振れます"], act: ["開く", () => quickClick("openViewerFromEditor")], k: "閲覧 見る ビューア" },
   { g: "遊ぶ・育てる", t: "ダイスを振りたい", d: "1d100、2d6+3 など", tab: "", sel: "#editorMore", steps: ["「ダイスを振る」を開く", "式を入れて「振る」"], act: ["開く", () => quickClick("openDice")], k: "ダイス 振る" },

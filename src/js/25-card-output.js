@@ -23,11 +23,8 @@ function cardActionList(c, removeFrom) {
   const acts = [
     { id: "edit", label: "編集", ic: "user", primary: true, run: () => openCharacter(c.id) },
     { id: "viewer", label: "閲覧", ic: "eye", run: () => showViewer(c.id) },
-    { id: "output", label: "出力", ic: "outbox", run: () => openOutputDialog(c.id) },
+    { id: "share", label: "共有・出力", ic: "share", run: () => openShareHub({ kind: "card", id: c.id }) },
     { id: "growth", label: "成長", ic: "growth", run: () => openCardGrowth(c.id) },
-    { id: "sharelink", label: "共有リンク", ic: "link", run: () => cardShare(c.id, "link") },
-    { id: "sharefile", label: "共有ファイル", ic: "share", run: () => cardShare(c.id, "file") },
-    { id: "json", label: "JSONコピー", ic: "copy", run: () => copyCharacterJSON(c) },
     {
       id: "dup",
       label: "複製",

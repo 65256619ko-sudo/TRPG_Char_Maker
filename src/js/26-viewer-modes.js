@@ -69,13 +69,10 @@ function vwModeBar() {
     seg.append(b);
   });
   const ex = vwEl("div", "vw-export");
-  const bi = vwEl("button", "small-btn", "画像にする");
+  const bi = vwEl("button", "small-btn", "共有・出力");
   bi.type = "button";
-  bi.onclick = vwExportImage;
-  const bp = vwEl("button", "small-btn", "印刷・PDF");
-  bp.type = "button";
-  bp.onclick = vwPrint;
-  ex.append(bi, bp);
+  bi.onclick = () => openShareHub({ kind: "viewer" });
+  ex.append(bi);
   bar.append(seg, ex);
   return bar;
 }
@@ -282,14 +279,21 @@ async function vwExportImage() {
   if (!vwCur) return;
   toast("画像を作っています…");
   try {
-    const blobs = await vwRenderPages();
+    let blobs = await vwRenderPages();
+    // 画像の中に、キャラ情報（共有コード）を入れておく：あとで「読み込み」でこの画像を選ぶと、キャラを取り込める
+    const code = await vwShareCode();
+    if (code) blobs = await Promise.all(blobs.map((b) => pngEmbed(b, code)));
     vwClearImgs();
     vwImgBlobs = blobs;
     vwImgUrls = blobs.map((b) => URL.createObjectURL(b));
     const list = document.getElementById("vwImgList");
     list.textContent = "";
     const n = blobs.length;
-    document.getElementById("vwImgHint").textContent = n > 1 ? "長いので、" + n + "枚に分けました。順に並べて使ってください。画像の長押しでも保存できます。" : "画像を長押ししても保存できます。";
+    document.getElementById("vwImgHint").textContent =
+      (n > 1 ? "長いので、" + n + "枚に分けました。順に並べて使ってください。画像の長押しでも保存できます。" : "画像を長押ししても保存できます。") +
+      (code
+        ? " この画像にはキャラ情報が入っていて、ホームの「読み込み」で選ぶと取り込めます（ロックメモは入りません）。LINEなどで「画像」として送ると情報が消えることがあるので、取り込ませたいときは「ファイル」として送ってください。"
+        : "");
     vwImgUrls.forEach((u, i) => {
       const fig = vwEl("div", "vw-img-item");
       const im = document.createElement("img");

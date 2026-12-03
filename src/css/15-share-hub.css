@@ -1,0 +1,41 @@
+/* ===== 共有・出力／反映・読み込み の入口ダイアログ ===== */
+#hubDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  background: rgba(4, 7, 14, 0.78);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12px;
+  overflow: auto;
+}
+.hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 14px;
+}
+.hub-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  text-align: left;
+}
+.hub-item b {
+  font-size: 1rem;
+}
+.hub-item small {
+  color: #9fb4d9;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  white-space: normal;
+}
+.mn-item.hidden,
+#viewerBar .hidden {
+  display: none !important;
+}
