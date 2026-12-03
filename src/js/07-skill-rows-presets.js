@@ -196,11 +196,13 @@ function skillLineOwners() {
     if (!n && !d && !rowHasDamage(r)) return;
     const k = paletteOrderKey("x 【" + labelWithRefs(n || "ダメージ判定") + "】");
     // 標準で入る行（回避・アイデアなど）と名前が同じ技能は、どちらの行か区別できないので連動の対象にしない
-    if (!m.has(k) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k, r);
+    // 技能欄に値の入った「回避」の行があるときは、標準の回避の行は出ないので、その行を対応づける
+    const builtin = BUILTIN_PALETTE_LABELS.has(n) && !(n === "回避" && r === dodgeSkillRow());
+    if (!m.has(k) && !builtin) m.set(k, r);
     // 追加ダメージ式の行も、この技能の行として対応づける
     rowDamageList(r).forEach((x) => {
       const k2 = paletteOrderKey("x 【" + labelWithRefs(x.label) + "】");
-      if (!m.has(k2) && !BUILTIN_PALETTE_LABELS.has(n)) m.set(k2, r);
+      if (!m.has(k2) && !builtin) m.set(k2, r);
     });
   });
   rows.forEach((r) =>
@@ -271,6 +273,10 @@ function onSkillOrderChanged() {
       paletteMode = "manual";
       paletteOrderApplied = true;
     } else if (paletteMode === "generated") regeneratePaletteOutput();
+    else if (paletteOutput.value.trim()) {
+      // 読み込んだチャパレ・手で直したチャパレ：書き換えず、技能の行だけを技能欄と同じ順に並べ直す
+      paletteOutput.value = remapPaletteLinesToSkills(textLines(paletteOutput.value)).join("\n");
+    }
   } catch (e) {}
 }
 // ===== 技能の並べ替え：チャパレ単体の「優先順位を編集」と同じ操作 =====

@@ -248,6 +248,21 @@ function currentPaletteLines() {
   }
   return textLines(text, true);
 }
+// チャパレ欄を直接直して確定したとき（フォーカスが外れたとき）、技能の行の並びが変わっていたら技能欄も同じ順にする
+paletteOutput.addEventListener("change", () => {
+  try {
+    const cur = [...skills.querySelectorAll(".row")],
+      seq = paletteSkillSeq(textLines(paletteOutput.value, true));
+    const now = cur.filter((r) => seq.includes(r));
+    if (seq.length > 1 && now.some((r, i) => r !== seq[i])) {
+      applySkillSeqToSkills(seq);
+      if (typeof renderSkillOrderList === "function" && skillOrderSwitch && skillOrderSwitch.checked) {
+        skillOrderDraft = [...skills.children];
+        renderSkillOrderList();
+      }
+    }
+  } catch (e) {}
+});
 function syncPaletteDraft() {
   paletteOrderOverride = paletteOrderDraft.slice();
   paletteOutput.value = paletteOrderDraft.join("\n");
