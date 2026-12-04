@@ -17847,7 +17847,7 @@ function vwSkillPt(r) {
 var vwImgUrls = [];
 var vwImgBlobs = [];
 var VW_PAGE_W = 480;
-var VW_PAGE_H = 2400; // 1枚の高さの目安（px。書き出しは2倍まで拡大）
+var VW_PAGE_H = 1000; // 1枚の高さの目安（px。書き出しは2倍まで拡大）。幅480に対して約2倍＝スマホの画面くらいの縦長
 
 function vwFileName(ext, i, n) {
   const base = ((vwCur && vwCur.name) || "character").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) || "character";
@@ -18535,12 +18535,15 @@ function openImportHub(ctx) {
 // ===== 画像に「キャラ情報コード」のページを足す（LINEなどで画像を再圧縮しても、読み込めるように） =====
 // 画像ファイルの中のメタデータ（28-share-hub.js の tEXt）は、LINEなどが画像を再圧縮すると消える。
 // そこで、キャラ情報そのものを「白黒の四角のマス目」にして、画像のページとして描いておく（QRコードに似た、このツール専用のもの）。
-// ・四角い太枠の中に、N×N のマス目。1マスが1ビット。誤りがあっても直せるように、リード・ソロモン符号（RS(255,223)）で守る。
-// ・マスの大きさは 4〜7px。画像が縮小・JPEG化されても、枠の大きさからマスの位置を割り出して読む。
+// ・四角い太枠の中に、N×N のマス目。1マスは「色つき」で、1マスに3ビット（赤・緑・青のそれぞれが 光る／光らない の8色）を持たせて、小さくしてある。
+//   誤りがあっても直せるように、リード・ソロモン符号（RS(255,223)）で守る。
+// ・マスの大きさは 6px。画像が縮小・JPEG化されても、枠の大きさからマスの位置を割り出して読む。
 // ・読み取りは画像ファイルから（カメラの撮影ではない：傾きや歪みは想定しない）。
 // すべて function 宣言／var（起動後に使うため）。外部ライブラリは使っていない。
 
-var PC_SIZES = [120, 168, 216]; // マス目の一辺の数（小さい順に、入る最初のものを使う）
+var PC_SIZES = [48, 64, 80, 96, 112, 128, 144]; // マス目の一辺の数（小さい順に、入る最初のものを使う）
+var PC_B = 3; // 1マスのビット数（3＝8色）
+var PC_CELL = 6; // 1マスの大きさ（px）
 var PC_NSYM = 32; // 1ブロック255バイトのうち、誤り訂正が32バイト（データは223バイト）
 var GF_EXP = new Uint8Array(512),
   GF_LOG = new Uint8Array(256);
@@ -18668,7 +18671,7 @@ function pcMask(i) {
   return (x >>> 0) & 0xff;
 }
 function pcBlocks(N) {
-  return Math.floor(Math.floor((N * N) / 8) / 255);
+  return Math.floor(Math.floor((N * N * PC_B) / 8) / 255);
 }
 // kind（'d' など1文字）と bytes から、マス目（N と 0/1 の並び）を作る。入らなければ null
 function pcEncode(kind, bytes) {
@@ -18687,10 +18690,10 @@ function pcEncode(kind, bytes) {
     while (chunk.length < dlen) chunk.push(0);
     enc.push(rsEncode(chunk, PC_NSYM));
   }
-  const total = Math.ceil((N * N) / 8),
+  const total = Math.ceil((N * N * PC_B) / 8),
     raw = new Array(total).fill(0);
   for (let b = 0; b < nb; b++) for (let i = 0; i < 255; i++) raw[i * nb + b] = enc[b][i];
-  const bits = new Uint8Array(N * N);
+  const bits = new Uint8Array(N * N * PC_B);
   for (let k = 0; k < total; k++) {
     const v = raw[k] ^ pcMask(k);
     for (let t = 0; t < 8; t++) {
@@ -18698,12 +18701,19 @@ function pcEncode(kind, bytes) {
       if (idx < bits.length) bits[idx] = (v >> (7 - t)) & 1;
     }
   }
-  return { N, bits };
+  // 3ビットずつを1マスの値（0〜7）にする
+  const cells = new Uint8Array(N * N);
+  for (let i = 0; i < cells.length; i++) {
+    let v = 0;
+    for (let t = 0; t < PC_B; t++) v = (v << 1) | bits[i * PC_B + t];
+    cells[i] = v;
+  }
+  return { N, bits, cells };
 }
 // マス目（bits）から {kind, bytes}。直せなければ null
 function pcDecodeBits(N, bits) {
   const nb = pcBlocks(N),
-    total = Math.ceil((N * N) / 8),
+    total = Math.ceil((N * N * PC_B) / 8),
     raw = new Array(total).fill(0);
   for (let k = 0; k < total; k++) {
     let v = 0;
@@ -18730,23 +18740,23 @@ function pcDecodeBits(N, bits) {
 }
 
 // ---------- 画像にする（キャラ情報コードのページ） ----------
-var PC_PAGE_W = 960;
 // code：共有コード（先頭が形式、残りがbase64url）。入らなければ null
 async function pcRenderPage(name, code) {
   const enc = pcEncode(code[0], Array.from(b64urlDecode(code.slice(1))));
   if (!enc) return null;
   const N = enc.N,
-    cell = Math.floor(880 / (N + 4)),
+    cell = PC_CELL,
     side = (N + 4) * cell,
-    x0 = Math.floor((PC_PAGE_W - side) / 2),
+    PW = Math.max(side + 80, 600),
+    x0 = Math.floor((PW - side) / 2),
     y0 = 96,
     H = y0 + side + 28;
   const cv = document.createElement("canvas");
-  cv.width = PC_PAGE_W;
+  cv.width = PW;
   cv.height = H;
   const g = cv.getContext("2d");
   g.fillStyle = "#fff";
-  g.fillRect(0, 0, PC_PAGE_W, H);
+  g.fillRect(0, 0, PW, H);
   g.fillStyle = "#111";
   g.textBaseline = "top";
   g.font = "bold 28px sans-serif";
@@ -18758,20 +18768,12 @@ async function pcRenderPage(name, code) {
   g.fillRect(x0, y0, side, side);
   g.fillStyle = "#fff";
   g.fillRect(x0 + 2 * cell, y0 + 2 * cell, N * cell, N * cell);
-  g.fillStyle = "#000";
-  for (let r = 0; r < N; r++) {
-    let c = 0;
-    while (c < N) {
-      if (!enc.bits[r * N + c]) {
-        c++;
-        continue;
-      }
-      let e = c;
-      while (e < N && enc.bits[r * N + e]) e++;
-      g.fillRect(x0 + (2 + c) * cell, y0 + (2 + r) * cell, (e - c) * cell, cell);
-      c = e;
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const v = enc.cells[r * N + c];
+      g.fillStyle = "rgb(" + (v & 4 ? 255 : 0) + "," + (v & 2 ? 255 : 0) + "," + (v & 1 ? 255 : 0) + ")";
+      g.fillRect(x0 + (2 + c) * cell, y0 + (2 + r) * cell, cell, cell);
     }
-  }
   return await new Promise((res) => cv.toBlob(res, "image/png"));
 }
 // ImageData から {kind, bytes}。見つからなければ null
@@ -18831,23 +18833,34 @@ function pcDecodeImage(id) {
     }
   }
   if (fy < 0) return null;
+  // マスの中ほどの色（赤・緑・青）の平均。それぞれ 128 より大きければ 1
   const sample = (cx, cy, half) => {
-    let s = 0,
+    let sr = 0,
+      sg = 0,
+      sb = 0,
       k = 0;
     for (let y = Math.max(0, Math.round(cy - half)); y <= Math.min(h - 1, Math.round(cy + half)); y++)
       for (let x = Math.max(0, Math.round(cx - half)); x <= Math.min(w - 1, Math.round(cx + half)); x++) {
-        s += gray[y * w + x];
+        const i = (y * w + x) * 4;
+        sr += id.data[i];
+        sg += id.data[i + 1];
+        sb += id.data[i + 2];
         k++;
       }
-    return k ? s / k : 255;
+    if (!k) return 0;
+    return (sr / k > 128 ? 4 : 0) | (sg / k > 128 ? 2 : 0) | (sb / k > 128 ? 1 : 0);
   };
   for (const N of PC_SIZES) {
     const cell = fw / (N + 4);
     if (cell < 1.5 || fy + fw > h + 3) continue;
-    const bits = new Uint8Array(N * N),
+    const bits = new Uint8Array(N * N * PC_B),
       half = Math.max(0.4, cell * 0.22);
     for (let r = 0; r < N; r++)
-      for (let c = 0; c < N; c++) bits[r * N + c] = sample(fx + (c + 2.5) * cell, fy + (r + 2.5) * cell, half) <= thr ? 1 : 0;
+      for (let c = 0; c < N; c++) {
+        const v = sample(fx + (c + 2.5) * cell, fy + (r + 2.5) * cell, half),
+          i = (r * N + c) * PC_B;
+        for (let t = 0; t < PC_B; t++) bits[i + t] = (v >> (PC_B - 1 - t)) & 1;
+      }
     const d = pcDecodeBits(N, bits);
     if (d) return d;
   }

@@ -141,7 +141,7 @@ function vwSkillPt(r) {
 var vwImgUrls = [];
 var vwImgBlobs = [];
 var VW_PAGE_W = 480;
-var VW_PAGE_H = 2400; // 1枚の高さの目安（px。書き出しは2倍まで拡大）
+var VW_PAGE_H = 1000; // 1枚の高さの目安（px。書き出しは2倍まで拡大）。幅480に対して約2倍＝スマホの画面くらいの縦長
 
 function vwFileName(ext, i, n) {
   const base = ((vwCur && vwCur.name) || "character").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 40) || "character";
