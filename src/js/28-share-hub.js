@@ -82,7 +82,7 @@ function isImageFile(f) {
 async function openCharacterFromImage(file) {
   const code = await pngExtractShare(file);
   if (!code) {
-    toast("この画像には、キャラ情報が入っていません（このツールで作った画像を、元のファイルのまま選んでください。LINEなどで画像として送ると、情報が消えることがあります）");
+    toast("この画像には、キャラ情報が入っていません。LINEなどで「画像」として送られると消えてしまいます。送った人に、リンク（または、ファイルとしての画像）をもらってください", 7000);
     return false;
   }
   await openShareCode(code, () => {});

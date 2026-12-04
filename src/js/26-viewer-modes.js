@@ -292,7 +292,7 @@ async function vwExportImage() {
     document.getElementById("vwImgHint").textContent =
       (n > 1 ? "長いので、" + n + "枚に分けました。順に並べて使ってください。画像の長押しでも保存できます。" : "画像を長押ししても保存できます。") +
       (code
-        ? " この画像にはキャラ情報が入っていて、ホームの「読み込み」で選ぶと取り込めます（ロックメモは入りません）。LINEなどで「画像」として送ると情報が消えることがあるので、取り込ませたいときは「ファイル」として送ってください。"
+        ? " この画像にはキャラ情報が入っていて、ホームの「読み込み」で選ぶと取り込めます（ロックメモは入りません）。LINEなどで「画像」として送ると情報が消えます。取り込ませたい相手には、「リンクもコピー」のリンクを画像と一緒に送るか、画像を「ファイル」として送ってください。"
         : "");
     vwImgUrls.forEach((u, i) => {
       const fig = vwEl("div", "vw-img-item");
@@ -376,6 +376,7 @@ function vwPrint() {
     if (e.target === el("vwImgDialog")) vwCloseImg();
   });
   el("vwImgSave").onclick = vwSaveAll;
+  el("vwImgLink").onclick = () => (viewerSrc === "list" ? cardShare(viewerId, "link") : shareLink());
   el("vwImgShare").onclick = async () => {
     if (!vwImgBlobs.length) return;
     const n = vwImgBlobs.length;

@@ -314,12 +314,12 @@ new MutationObserver(() => {
   document.body.append(t);
 })();
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, ms) {
   const t = document.getElementById("toast");
   t.textContent = msg;
   t.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add("hidden"), 2800);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), ms || 2800);
 }
 function regenPaletteIfEmpty() {
   if (paletteOutput.value.trim() || paletteMode !== "generated") return;
