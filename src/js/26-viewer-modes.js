@@ -283,6 +283,21 @@ async function vwExportImage() {
     // 画像の中に、キャラ情報（共有コード）を入れておく：あとで「読み込み」でこの画像を選ぶと、キャラを取り込める
     const code = await vwShareCode();
     if (code) blobs = await Promise.all(blobs.map((b) => pngEmbed(b, code)));
+    // さらに、LINEなどで再圧縮されても読める「キャラ情報コード」のページを、最後の1枚として足す（入りきらないときはメモ欄を省く）
+    let codePage = false;
+    if (code) {
+      try {
+        let cb = await pcRenderPage(vwCur && vwCur.name, code);
+        if (!cb) {
+          const lc = await vwShareCode(true);
+          if (lc) cb = await pcRenderPage(vwCur && vwCur.name, lc);
+        }
+        if (cb) {
+          blobs = blobs.concat([await pngEmbed(cb, code)]);
+          codePage = true;
+        }
+      } catch (e) {}
+    }
     vwClearImgs();
     vwImgBlobs = blobs;
     vwImgUrls = blobs.map((b) => URL.createObjectURL(b));
@@ -290,10 +305,13 @@ async function vwExportImage() {
     list.textContent = "";
     const n = blobs.length;
     document.getElementById("vwImgHint").textContent =
-      (n > 1 ? "長いので、" + n + "枚に分けました。順に並べて使ってください。画像の長押しでも保存できます。" : "画像を長押ししても保存できます。") +
-      (code
-        ? " この画像にはキャラ情報が入っていて、ホームの「読み込み」で選ぶと取り込めます（ロックメモは入りません）。LINEなどで「画像」として送ると情報が消えます。取り込ませたい相手には、「リンクもコピー」のリンクを画像と一緒に送るか、画像を「ファイル」として送ってください。"
-        : "");
+      (n - (codePage ? 1 : 0) > 1 ? "長いので、" + (n - (codePage ? 1 : 0)) + "枚に分けました。順に並べて使ってください。" : "") +
+      "画像の長押しでも保存できます。" +
+      (codePage
+        ? " 最後の1枚は「キャラ情報コード」です。LINEなどで画像として送って再圧縮されても、この1枚をホームの「読み込み」で選べばキャラを取り込めます（ロックメモは入りません）。取り込ませたい相手には、この1枚も一緒に送ってください。"
+        : code
+          ? " この画像にはキャラ情報が入っていますが、LINEなどで「画像」として送ると消えます。取り込ませたい相手には「リンクもコピー」のリンクを一緒に送ってください。"
+          : "");
     vwImgUrls.forEach((u, i) => {
       const fig = vwEl("div", "vw-img-item");
       const im = document.createElement("img");

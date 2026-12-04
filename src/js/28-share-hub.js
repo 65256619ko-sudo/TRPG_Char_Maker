@@ -80,16 +80,17 @@ function isImageFile(f) {
 }
 // 画像を選んだとき：キャラ情報が入っていれば、確認して新規キャラとして開く
 async function openCharacterFromImage(file) {
-  const code = await pngExtractShare(file);
+  // 画像のメタデータ（元のファイルのまま）→ だめなら、画像の中に描かれた「キャラ情報コード」のページ（再圧縮されていてもよい）
+  const code = (await pngExtractShare(file)) || (await pcExtractShare(file));
   if (!code) {
-    toast("この画像には、キャラ情報が入っていません。LINEなどで「画像」として送られると消えてしまいます。送った人に、リンク（または、ファイルとしての画像）をもらってください", 7000);
+    toast("この画像には、キャラ情報が入っていません。「キャラ情報コード」と書かれた画像（最後の1枚）を選んでください。見つからなければ、送った人にリンクをもらってください", 7000);
     return false;
   }
   await openShareCode(code, () => {});
   return true;
 }
 // 閲覧画面のキャラの共有コード（画像に埋め込む用。ロックメモと画像は入れない）
-async function vwShareCode() {
+async function vwShareCode(lite) {
   let st = null;
   const prevSecret = shareIncludeSecret;
   try {
@@ -103,6 +104,10 @@ async function vwShareCode() {
     const obj = await buildShareObject(112, true);
     delete obj.toolImages;
     delete obj.toolImageActive;
+    if (lite) {
+      if (obj.data) obj.data.memo = ""; // 長すぎるときの短縮版：メモ欄と追加情報は省く
+      delete obj.toolExtra;
+    }
     return await packShare(JSON.stringify(obj));
   } catch (e) {
     return null;
