@@ -3569,6 +3569,9 @@ input.has-search-ic.has-search-ic {
   color: #f2f4ff;
 }
 
+.growth-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.growth-chips .hint{margin:0;width:100%}
+.growth-chip{min-width:0;padding:4px 10px}
 /* ===== エラーから該当行へ飛ぶ ===== */
 #message.has-jump {
   display: block;
@@ -13833,10 +13836,21 @@ function rollDetailed(raw) {
   }
   // 成長の対象を探す：技能 → 能力値（STR…）→ ステータス（SAN・HP・MP・幸運…）→ 追加ステータス の順。見つからなければ新しい技能になる
   const lc = (x) => String(x).trim().toLowerCase();
+  // 呼び方のゆれ（SAN値・正気度・耐久力など）を正式名にそろえる。技能欄に同名の技能があればそちらが先
+  const STATUS_ALIAS = {
+    "san値": "SAN", "正気度": "SAN", "現在san": "SAN", "sanity": "SAN",
+    "hp": "HP", "耐久力": "HP", "耐久": "HP", "ヒットポイント": "HP",
+    "mp": "MP", "マジックポイント": "MP", "魔力": "MP",
+    "ラック": "幸運", "luck": "幸運", "運": "幸運",
+    "idea": "アイデア", "ｱｲﾃﾞｱ": "アイデア",
+    "knowledge": "知識", "know": "知識",
+    "dodge": "回避",
+  };
   function findTarget(name, kind, key) {
-    const n = lc(name);
+    let n = lc(name);
+    if (!kind && !findSkillRow(name) && STATUS_ALIAS[n]) n = lc(STATUS_ALIAS[n]);
     if (kind === "skill" || !kind) {
-      const r = findSkillRow(name);
+      const r = findSkillRow(kind ? name : n === lc(name) ? name : n);
       if (r) return { kind: "skill", key: r.querySelector(".skill-name").value.trim(), row: r };
     }
     if (kind === "stat" || !kind) {
@@ -14184,6 +14198,9 @@ function rollDetailed(raw) {
         "技能名のほか、STR などの能力値、SAN・HP・MP・幸運などのステータス、追加ステータスの名前も書けます。増減は数字かダイス式で、減らすときはマイナス（例：-3、-1d6）。ダイスは反映するときに振られます（ダイスのボタンで先に振っておけます）。シートにない名前は、新しい技能として追加されます。",
       ),
     );
+    const chipBox = el("div", "growth-chips");
+    chipBox.append(el("span", "hint", "ステータスを足す："));
+    editEl.append(chipBox);
     const gh = el("div", "growth-rows");
     editEl.append(gh);
     const addG = (g) => {
@@ -14224,6 +14241,17 @@ function rollDetailed(raw) {
       return r;
     };
     (w.growth && w.growth.length ? w.growth : [{}]).forEach(addG);
+    ["SAN", "HP", "MP", "幸運", "アイデア", "知識", "STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU"].forEach((nm) => {
+      const b = el("button", "small-btn growth-chip", nm);
+      b.type = "button";
+      b.onclick = () => {
+        const empty = [...gh.querySelectorAll(".growth-row")].find((r) => !r.querySelector(".g-skill").value.trim() && !r.querySelector(".g-amount").value.trim());
+        const r = empty || addG({});
+        r.querySelector(".g-skill").value = nm;
+        r.querySelector(".g-amount").focus();
+      };
+      chipBox.append(b);
+    });
     const ag = el("button", "small-btn", "＋ 技能を足す");
     ag.type = "button";
     ag.onclick = () => {

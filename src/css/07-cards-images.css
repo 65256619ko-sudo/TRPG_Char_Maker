@@ -448,3 +448,6 @@ input.has-search-ic.has-search-ic {
   color: #f2f4ff;
 }
 
+.growth-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
+.growth-chips .hint{margin:0;width:100%}
+.growth-chip{min-width:0;padding:4px 10px}
