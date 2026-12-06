@@ -5,7 +5,7 @@
 - `css/01-base-layout.css`（609行）: 
 - `css/02-hint-sections-skills.css`（485行）: 
 - `css/03-home-groups.css`（519行）: 
-- `css/04-v65-damage-memo.css`（516行）: 【v75 見た目の整理】
+- `css/04-v65-damage-memo.css`（521行）: 【v75 見た目の整理】
 - `css/05-editor-compact.css`（486行）: 
 - `css/06-batch-summary.css`（503行）: 【v83：閲覧モード】 【v87：編集画面「その他」メニューを見やすく】
 - `css/07-cards-images.css`（453行）: 【v90：右利きの親指に合わせ、よく使うボタンを右】 【v90：削除ボタンは左端へ（右端は親指でスクロー】 【v91：その他のダイス用の🎲ボタン（割り振り方式】 【v92：成長記録】 【アイコン（SVG）】 【閲覧モード：タップで内訳】
@@ -41,7 +41,7 @@
 - `js/19-error-jump-backup-hints.js`（479行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings detectHomeFile restoreBackupObject importAsNewCharacter
 - `js/20-guide-radial-settings.js`（476行）: closeGuideBar runGuide 【円形メニューの設定】 rsPersist rsSlotOf rsRender rsAssign openRadialSettings
 - `js/21-notifications-secret-memo.js`（432行）: applySkillSet 【v69：ロックメモ（パスワードで暗号化：PBKD】 secretDerive secretEncryptNow secretQueue askPassword restoreSecret renderSecret
-- `js/22-portraits.js`（423行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
+- `js/22-portraits.js`（429行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
 - `js/23-viewer.js`（578行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
 - `js/24-viewer-nav-presets.js`（539行）: viewerBarMode showViewer showViewerFromEditor returnToEditorFromViewer 【v85：他ツールから来たキャラの標準ダメージ／い】 presetDamageFor applyDefaultDamage iaLooksLike
 - `js/25-card-output.js`（418行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
@@ -49,4 +49,4 @@
 - `js/27-multi-damage.js`（104行）: 【1つの技能に、ダメージ式を複数つける】 rowDamageExtras rowDamageMoreData rowDamageList rowHasDamage rowDamageTexts addDamageExtra setRowDamageMore
 - `js/28-share-hub.js`（303行）: 【「共有・出力」と「反映・読み込み」：ばらばらだっ】 crc32 pngChunks pngEmbed pngExtractShare isImageFile openCharacterFromImage vwShareCode
 - `js/29-pixel-code.js`（356行）: 【画像に「キャラ情報コード」のページを足す（LIN】 gfMul gfDiv gfInv polyScale polyAdd polyMul polyEval
-- `js/30-history-back.js`（76行）: 【戻る操作（スマホの戻るボタン・ブラウザの戻る）へ】
+- `js/30-history-back.js`（77行）: 【戻る操作（スマホの戻るボタン・ブラウザの戻る）へ】

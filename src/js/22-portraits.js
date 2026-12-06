@@ -177,7 +177,13 @@ function setDirtyUI(d) {
   const b2 = document.getElementById("saveStay");
   if (b2) b2.classList.toggle("unsaved", !!d);
   window.__formDirty = !!d;
+  const st = document.getElementById("saveState");
+  if (st) {
+    st.classList.toggle("unsaved", !!d);
+    st.textContent = d ? "● 未保存（タップで保存）" : "✓ 保存済み";
+  }
 }
+document.getElementById("saveState").addEventListener("click", () => document.getElementById("saveStay").click());
 function markSaved(form) {
   savedSnap = formSnap(form);
   setDirtyUI(false);

@@ -514,3 +514,8 @@ h2 {
   margin: 2px 0 0;
   font-size: 0.84rem;
 }
+#editingBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.save-state{min-width:0;padding:3px 10px;font-size:.78rem;border-radius:999px;background:transparent;border:1px solid #3a8a5a;color:#7fd6a0}
+.save-state.unsaved{border-color:#d9a13a;color:#ffd27a;background:rgba(217,161,58,.14)}
+.home-settings{margin-top:10px;border-top:1px solid rgba(255,255,255,.1);padding-top:6px}
+.home-settings>summary{cursor:pointer;color:#9fb3c8;font-size:.85rem;padding:6px 0;list-style:revert}

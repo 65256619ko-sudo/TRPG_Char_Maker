@@ -26,11 +26,13 @@
 <div id="homeView">
 <section id="sec-home"><h2>ホーム</h2>
  <div class="toolbar"><button id="backupAll" title="全キャラクター・グループ・画像・設定をファイルに保存します">バックアップ</button><button id="restoreAll" title="ファイル（バックアップ・JSON・いあきゃら・キャラ画像）や共有リンクから読み込みます">読み込み</button><button id="openShareLink" class="hidden" aria-hidden="true" tabindex="-1">共有リンクを開く</button><button class="primary" id="newCharacter">＋ 新規キャラクター</button><input id="backupFile" type="file" class="hidden"><input id="imgPickFile" type="file" accept="image/*" class="hidden"></div>
+ <div class="searchbox"><input id="homeSearch" type="search" class="has-search-ic" placeholder="名前・ふりがな・グループ名で検索" aria-label="検索（キャラクター名・ふりがな・グループ名）" autocomplete="off"></div>
+ <details id="homeSettings" class="home-settings"><summary>表示・操作の設定</summary>
  <div class="home-fine"><button type="button" id="imgUploadSettingHome"><svg class="ic ic-l" data-ic="gear" viewBox="0 0 24 24" aria-hidden="true"></svg>画像アップロード設定</button></div>
 <div class="home-hold"><label for="homeHoldSec">円形メニューの長押し</label><input type="number" id="homeHoldSec" class="hold-sec" min="0.1" max="5" step="0.05" inputmode="decimal" aria-label="長押しの長さ（秒）"><span>秒</span><label class="hold-off"><input type="checkbox" id="homeHoldOff">出さない</label></div>
 <div class="home-hold"><label class="hold-off"><input type="checkbox" id="homeStatsOn">カードにHP・MP・SANを表示</label></div>
+ </details>
  <p class="muted" id="storageInfo">このブラウザ内に保存されます。</p>
- <div class="searchbox"><input id="homeSearch" type="search" class="has-search-ic" placeholder="名前・ふりがな・グループ名で検索" aria-label="検索（キャラクター名・ふりがな・グループ名）" autocomplete="off"></div>
 </section>
 <section id="sec-groups"><h2>グループ</h2><div class="toolbar"><button type="button" id="homeCreateGroup" class="small-btn">＋ グループを作成</button></div><div id="groupList"></div></section>
 <section id="sec-characters"><h2>キャラクター</h2>
@@ -46,7 +48,7 @@
 </div>
 <div id="viewerView" class="hidden"><div id="viewerBody"></div></div>
 <div id="editorView" class="hidden">
- <div id="editingBar"><span id="editingLabel"></span></div>
+ <div id="editingBar"><span id="editingLabel"></span><button type="button" id="saveState" class="save-state" title="タップで保存"></button></div>
 <div id="jsonImportPanel" class="db-panel hidden"><label for="jsonImport">ココフォリアのJSON、または「いあきゃら」のテキストを貼り付けるか、ファイル（.json / .txt）を選択</label><textarea id="jsonImport" placeholder="ここにJSON／いあきゃらテキストを貼り付け" aria-label="読み込むJSONまたはいあきゃらテキスト" style="min-height:110px"></textarea><input id="jsonFile" type="file" accept=".json,.txt,application/json,text/plain" aria-label="JSONまたはテキストファイルを選択"><button class="primary" id="importJSON">入力した内容を反映</button><button type="button" id="closeJsonImport">閉じる</button></div>
 <section id="sec-groupmember"><h2>所属グループ</h2><div><label>所属グループ（複数選択可）</label><div id="characterGroupChecks" class="db-panel" style="max-height:190px;overflow:auto;margin:4px 0"></div><button type="button" id="createCharacterGroup" class="small-btn">＋ 所属グループを作成</button><div id="createCharacterGroupPanel" class="db-panel hidden" style="margin-top:8px;padding:10px"><label for="newCharacterGroupName">新しいグループ名</label><input id="newCharacterGroupName" type="text" maxlength="80" placeholder="グループ名を入力"><div style="display:flex;gap:7px;margin-top:7px"><button type="button" class="primary small-btn" id="confirmCreateCharacterGroup">作成</button><button type="button" class="small-btn" id="cancelCreateCharacterGroup">キャンセル</button></div></div></div></section>
 <section id="sec-profile"><h2>基本キャラ情報</h2><p class="hint">探索者シートの項目です。入力した内容は、JSONの「メモ」欄に見出し付きの文章として書き出されます（空欄の項目は出力されません）。JSONを読み込むと、各欄へ戻ります。</p>
