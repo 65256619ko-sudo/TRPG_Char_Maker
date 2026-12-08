@@ -1,0 +1,86 @@
+// ===== 編集の取り消し・やり直し（変更ごとの状態を、できるだけ多く残す） =====
+// 編集画面を開いてから、入力が落ち着くたび（または欄を離れたとき）にフォーム全体の状態を1つ積む。
+// ↶ でひとつ前の状態、↷ でやり直し。メモリを使いすぎないよう、件数と合計サイズに上限を置き、古いものから捨てる。
+(function () {
+  const MAX_COUNT = 1000;
+  const MAX_CHARS = 16000000; // 文字数の合計（約32MB）。超えたら古い順に捨てる
+  let stack = [],
+    idx = 0,
+    total = 0,
+    applying = false,
+    timer = 0;
+  const snap = () => JSON.stringify(captureForm());
+  const $ = (id) => document.getElementById(id);
+  const inEditor = () => !$("editorView").classList.contains("hidden");
+  function buttons() {
+    $("editUndo").disabled = idx <= 0;
+    $("editRedo").disabled = idx >= stack.length - 1;
+  }
+  window.editHistReset = function () {
+    clearTimeout(timer);
+    const s = snap();
+    stack = [s];
+    idx = 0;
+    total = s.length;
+    buttons();
+  };
+  // keepStash=true のときは「破棄を取り消す」の表示を消さない（破棄・取り消し自身の記録）
+  window.editHistRecord = function (keepStash) {
+    if (applying || !inEditor() || !stack.length) return;
+    const s = snap();
+    if (s === stack[idx]) return;
+    for (let i = idx + 1; i < stack.length; i++) total -= stack[i].length;
+    stack.length = idx + 1;
+    stack.push(s);
+    idx++;
+    total += s.length;
+    while (idx > 0 && (stack.length > MAX_COUNT || total > MAX_CHARS)) {
+      total -= stack[0].length;
+      stack.shift();
+      idx--;
+    }
+    if (!keepStash && typeof discardStash !== "undefined" && discardStash) {
+      discardStash = null;
+      updateUndoUI();
+    }
+    buttons();
+  };
+  window.editHistFlush = function () {
+    clearTimeout(timer);
+    window.editHistRecord(true);
+  };
+  function schedule(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(() => window.editHistRecord(), ms);
+  }
+  function go(to) {
+    window.editHistFlush();
+    if (to < 0 || to >= stack.length) return;
+    idx = to;
+    applying = true;
+    try {
+      restoreForm(JSON.parse(stack[idx]));
+      regenPaletteIfEmpty();
+      const ns = snap();
+      total += ns.length - stack[idx].length;
+      stack[idx] = ns;
+    } finally {
+      applying = false;
+    }
+    if (typeof discardStash !== "undefined" && discardStash) {
+      discardStash = null;
+      updateUndoUI();
+    }
+    checkDirty();
+    buttons();
+  }
+  $("editUndo").addEventListener("click", () => go(idx - 1));
+  $("editRedo").addEventListener("click", () => go(idx + 1));
+  const view = $("editorView");
+  view.addEventListener("change", () => schedule(0));
+  ["input", "click", "pointerup", "keyup"].forEach((t) => view.addEventListener(t, () => schedule(800)));
+  // ボタン操作などで、入力イベントを伴わずに内容が変わる場合の取りこぼし対策
+  setInterval(() => {
+    if (inEditor() && !document.hidden && !applying) window.editHistRecord();
+  }, 2500);
+})();

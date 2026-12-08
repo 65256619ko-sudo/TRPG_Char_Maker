@@ -202,49 +202,17 @@ function markDirty() {
   savedSnap = null;
   savedForm = JSON.parse(JSON.stringify(captureForm()));
   setDirtyUI(true);
+  if (typeof editHistReset === "function") editHistReset();
 }
-// ===== 変更の破棄と、取り消し（破棄した内容は取っておく） =====
-var discardStash = null; // { charId, form, t }
-const DISCARD_KEY = "trpgDiscardStash";
-function discardStashLoad(id) {
-  if (discardStash && discardStash.charId === id) return discardStash;
-  if (!id) return null;
-  try {
-    const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
-    if (m[id]) return (discardStash = { charId: id, form: m[id].form, t: m[id].t });
-  } catch (e) {}
-  return null;
-}
-function discardStashSave(st) {
-  discardStash = st;
-  if (!st.charId) return;
-  try {
-    const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
-    m[st.charId] = { form: st.form, t: st.t };
-    Object.keys(m).sort((a, b) => m[b].t - m[a].t).slice(3).forEach((k) => delete m[k]);
-    localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
-  } catch (e) {}
-}
+// ===== 変更の破棄と、取り消し（破棄直後だけ「破棄を取り消す」を点滅表示。次の編集・保存・画面を出ると消える） =====
+var discardStash = null; // { form }
 function discardStashClear() {
-  const id = currentCharacterId;
   discardStash = null;
-  if (id)
-    try {
-      const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
-      if (m[id]) {
-        delete m[id];
-        localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
-      }
-    } catch (e) {}
   updateUndoUI();
 }
 function updateUndoUI() {
   const b = document.getElementById("undoDiscard");
-  if (!b) return;
-  let st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : null;
-  if (!st && currentCharacterId) st = discardStashLoad(currentCharacterId);
-  if (!st) discardStash = null;
-  b.classList.toggle("hidden", !st);
+  if (b) b.classList.toggle("hidden", !discardStash);
 }
 function resetChanges() {
   checkDirty();
@@ -252,28 +220,24 @@ function resetChanges() {
     toast("変更はありません（保存した状態のままです）");
     return;
   }
-  discardStashSave({ charId: currentCharacterId || null, form: captureForm(), t: Date.now() });
+  if (typeof editHistFlush === "function") editHistFlush();
+  const before = captureForm();
   const keep = JSON.parse(JSON.stringify(savedForm));
   restoreForm(JSON.parse(JSON.stringify(keep)));
   regenPaletteIfEmpty();
   savedSnap = formSnap(keep);
   setDirtyUI(false);
+  if (typeof editHistRecord === "function") editHistRecord(true);
+  discardStash = { form: before };
   updateUndoUI();
 }
 function undoDiscard() {
-  const st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : discardStashLoad(currentCharacterId);
-  if (!st) return;
-  restoreForm(JSON.parse(JSON.stringify(st.form)));
+  if (!discardStash) return;
+  restoreForm(JSON.parse(JSON.stringify(discardStash.form)));
   regenPaletteIfEmpty();
-  const id = currentCharacterId;
   discardStash = null;
-  if (id)
-    try {
-      const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
-      delete m[id];
-      localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
-    } catch (e) {}
   updateUndoUI();
+  if (typeof editHistRecord === "function") editHistRecord(true);
   checkDirty();
 }
 document.getElementById("resetChanges").addEventListener("click", resetChanges);
