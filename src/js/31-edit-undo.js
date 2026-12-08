@@ -76,6 +76,53 @@
     clearTimeout(timer);
     timer = setTimeout(() => window.editHistRecord(), ms);
   }
+  // ===== 戻した（やり直した）内容が分かるように、変わった欄へ移動して光らせる =====
+  const ctlList = () =>
+    [...view.querySelectorAll("input,select,textarea")].filter((e) => e.type !== "file" && e.type !== "button" && !e.closest("#editUndoBox"));
+  const ctlVal = (e) => (e.type === "checkbox" || e.type === "radio" ? (e.checked ? "1" : "0") : e.value);
+  const secOf = (e) => {
+    const sec = e.closest("#editorView > section");
+    return sec ? sec.id : "";
+  };
+  function ctlLabel(e) {
+    let t = e.getAttribute("aria-label") || (e.closest("label") && e.closest("label").textContent) || e.placeholder || e.id || "";
+    t = t.replace(/（[^）]*）/g, "").trim();
+    const row = e.closest(".row, .skill-row, tr");
+    const nm = row && row.querySelector("input[type=text], input:not([type])");
+    if (nm && nm !== e && nm.value && !t.includes(nm.value)) t = nm.value + " " + t;
+    return t.slice(0, 24) || "入力欄";
+  }
+  function flashChanged(beforeVals, beforeSecs, dir) {
+    const after = ctlList();
+    let targets = [];
+    if (after.length === beforeVals.length) {
+      after.forEach((e, i) => {
+        if (ctlVal(e) !== beforeVals[i]) targets.push(e);
+      });
+    } else {
+      // 行が増えた・減った：個数が変わった欄のかたまり（技能・ダメージなど）を示す
+      const cnt = {};
+      after.forEach((e) => (cnt[secOf(e)] = (cnt[secOf(e)] || 0) + 1));
+      const secId = Object.keys({ ...cnt, ...beforeSecs }).find((k) => (cnt[k] || 0) !== (beforeSecs[k] || 0));
+      const sec = secId && document.getElementById(secId);
+      if (sec) targets = [sec];
+    }
+    if (!targets.length) return;
+    const first = targets[0];
+    const r0 = first.getBoundingClientRect();
+    try {
+      first.scrollIntoView({ block: "center" }); // 別のタブにある場合は、先にそのタブを開く
+    } catch (e) {}
+    targets.slice(0, 8).forEach((e) => {
+      const box = e.closest(".row, .skill-row") || e;
+      box.classList.remove("undo-flash");
+      void box.offsetWidth;
+      box.classList.add("undo-flash");
+      setTimeout(() => box.classList.remove("undo-flash"), 1600);
+    });
+    const label = first.tagName === "SECTION" ? (first.querySelector("h2") ? first.querySelector("h2").textContent.trim() : "項目") : ctlLabel(first);
+    toast((dir < 0 ? "↶ " : "↷ ") + label + (dir < 0 ? " を戻しました" : " をやり直しました"), 1800);
+  }
   function go(dir) {
     window.editHistFlush();
     let to = idx + dir;
@@ -86,6 +133,10 @@
     }
     idx = to;
     applying = true;
+    const bl = ctlList(),
+      beforeVals = bl.map(ctlVal),
+      beforeSecs = {};
+    bl.forEach((e) => (beforeSecs[secOf(e)] = (beforeSecs[secOf(e)] || 0) + 1));
     try {
       restoreForm(JSON.parse(stack[idx].s));
       regenPaletteIfEmpty();
@@ -99,6 +150,9 @@
     }
     checkDirty();
     buttons();
+    try {
+      flashChanged(beforeVals, beforeSecs, dir);
+    } catch (e) {}
     // 復元直後に画面側で遅れて値が整う場合があるので、操作がなければ少し後に今の見た目へ揃える
     const at = Date.now(),
       my = idx;

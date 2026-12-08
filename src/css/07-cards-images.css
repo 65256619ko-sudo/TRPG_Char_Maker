@@ -467,3 +467,10 @@ body.sp-on.editor-mode #editUndoBox{bottom:calc(124px + env(safe-area-inset-bott
 #editUndoBox button{width:44px;height:44px;min-height:0;min-width:0;padding:0;margin:0;border-radius:50%;font-size:1.35rem;line-height:1;background:#2a3358;border:1px solid #6c7bd0;color:#e6ebff;box-shadow:0 3px 10px rgba(0,0,0,.45);opacity:.92}
 #editUndoBox button:disabled{opacity:.3;box-shadow:none}
 @media (max-width:400px){#editorBar #resetChanges{flex:0 0 3.7em;font-size:.8rem;padding-left:3px;padding-right:3px}}
+/* 取り消し・やり直しで変わった欄を光らせる */
+.undo-flash{animation:undoFlash 1.6s ease-out 1;border-radius:8px}
+@keyframes undoFlash{0%,40%{box-shadow:0 0 0 3px #6aa7ff,0 0 14px 4px rgba(106,167,255,.8);background-color:rgba(106,167,255,.28)}100%{box-shadow:0 0 0 0 rgba(106,167,255,0)}}
+@media (prefers-reduced-motion: reduce){.undo-flash{animation:none;box-shadow:0 0 0 3px #6aa7ff}}
+/* ↶↷は入力欄を隠しにくいよう、小さめ・半透明に */
+#editUndoBox button{width:38px;height:38px;font-size:1.2rem;opacity:.6}
+#editUndoBox button:active,#editUndoBox button:focus-visible{opacity:1}
