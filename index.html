@@ -19104,11 +19104,13 @@ async function pcExtractShare(file) {
     if (applying || !inEditor() || !stack.length) return;
     const s = snap();
     if (s === stack[idx]) return;
-    for (let i = idx + 1; i < stack.length; i++) total -= stack[i].length;
-    stack.length = idx + 1;
-    stack.push(s);
-    idx++;
-    total += s.length;
+    // 途中まで戻ってから編集しても、先の状態（↷で行ける分）は捨てずに残す。新しい状態は今の位置の直後に差し込む
+    if (stack[idx + 1] === s) idx++;
+    else {
+      stack.splice(idx + 1, 0, s);
+      idx++;
+      total += s.length;
+    }
     while (idx > 0 && (stack.length > MAX_COUNT || total > MAX_CHARS)) {
       total -= stack[0].length;
       stack.shift();
@@ -19124,7 +19126,9 @@ async function pcExtractShare(file) {
     clearTimeout(timer);
     window.editHistRecord(true);
   };
+  let touched = 0; // 最後に入力などがあった時刻
   function schedule(ms) {
+    touched = Date.now();
     clearTimeout(timer);
     timer = setTimeout(() => window.editHistRecord(), ms);
   }
@@ -19148,6 +19152,18 @@ async function pcExtractShare(file) {
     }
     checkDirty();
     buttons();
+    // 復元直後に画面側で遅れて値が整う場合があるので、操作がなければ少し後に今の見た目へ揃える（履歴を増やさない）
+    const at = Date.now(),
+      my = idx;
+    [400, 1500].forEach((ms) =>
+      setTimeout(() => {
+        if (touched < at && idx === my && !applying) {
+          const ns2 = snap();
+          total += ns2.length - stack[idx].length;
+          stack[idx] = ns2;
+        }
+      }, ms),
+    );
   }
   $("editUndo").addEventListener("click", () => go(idx - 1));
   $("editRedo").addEventListener("click", () => go(idx + 1));
