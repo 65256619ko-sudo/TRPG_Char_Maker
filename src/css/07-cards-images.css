@@ -451,9 +451,9 @@ input.has-search-ic.has-search-ic {
 .growth-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .growth-chips .hint{margin:0;width:100%}
 .growth-chip{min-width:0;padding:4px 10px}
-/* 変更を破棄 | 保存して…へ を、残りの幅で半分ずつ */
-#editorBar #saveWrap{flex:1 1 auto;min-width:0;display:flex;gap:4px}
-#editorBar #saveWrap button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.15;padding-left:4px;padding-right:4px;overflow:visible}
+/* 変更を破棄は下部バーの真ん中（保存系ボタンとは離す） */
+#editorBar #resetChanges{flex:0 1 auto;white-space:normal;line-height:1.15;padding-left:6px;padding-right:6px;overflow:visible}
+#editorBar #saveCharacter{flex:1 1 0}
 #editorBar #resetChanges{border-color:#8a4a5a;color:#ffb3c1;background:transparent}
 .save-state.undo{border-color:#6aa7ff;color:#a9ccff;background:rgba(106,167,255,.12)}
 .save-state.undo.hidden{display:none}
@@ -466,3 +466,4 @@ body.editor-mode #editUndoBox{display:flex}
 body.sp-on.editor-mode #editUndoBox{bottom:calc(124px + env(safe-area-inset-bottom))}
 #editUndoBox button{width:44px;height:44px;min-height:0;min-width:0;padding:0;margin:0;border-radius:50%;font-size:1.35rem;line-height:1;background:#2a3358;border:1px solid #6c7bd0;color:#e6ebff;box-shadow:0 3px 10px rgba(0,0,0,.45);opacity:.92}
 #editUndoBox button:disabled{opacity:.3;box-shadow:none}
+@media (max-width:400px){#editorBar #resetChanges{flex:0 0 3.7em;font-size:.8rem;padding-left:3px;padding-right:3px}}
