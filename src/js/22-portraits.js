@@ -184,18 +184,102 @@ function setDirtyUI(d) {
   }
 }
 document.getElementById("saveState").addEventListener("click", () => document.getElementById("saveStay").click());
+// savedForm = 「最後に保存した（または開いた）時点」の内容。「変更を破棄」で、ここへ戻す
+var savedForm = null;
 function markSaved(form) {
   savedSnap = formSnap(form);
+  savedForm = JSON.parse(JSON.stringify(form || captureForm()));
   setDirtyUI(false);
+  discardStashClear();
 }
 function markBaseline() {
-  savedSnap = formSnap();
+  const f = captureForm();
+  savedSnap = formSnap(f);
+  savedForm = JSON.parse(JSON.stringify(f));
   setDirtyUI(false);
 }
 function markDirty() {
   savedSnap = null;
+  savedForm = JSON.parse(JSON.stringify(captureForm()));
   setDirtyUI(true);
 }
+// ===== 変更の破棄と、取り消し（破棄した内容は取っておく） =====
+var discardStash = null; // { charId, form, t }
+const DISCARD_KEY = "trpgDiscardStash";
+function discardStashLoad(id) {
+  if (discardStash && discardStash.charId === id) return discardStash;
+  if (!id) return null;
+  try {
+    const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
+    if (m[id]) return (discardStash = { charId: id, form: m[id].form, t: m[id].t });
+  } catch (e) {}
+  return null;
+}
+function discardStashSave(st) {
+  discardStash = st;
+  if (!st.charId) return;
+  try {
+    const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
+    m[st.charId] = { form: st.form, t: st.t };
+    Object.keys(m).sort((a, b) => m[b].t - m[a].t).slice(3).forEach((k) => delete m[k]);
+    localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
+  } catch (e) {}
+}
+function discardStashClear() {
+  const id = currentCharacterId;
+  discardStash = null;
+  if (id)
+    try {
+      const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
+      if (m[id]) {
+        delete m[id];
+        localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
+      }
+    } catch (e) {}
+  updateUndoUI();
+}
+function updateUndoUI() {
+  const b = document.getElementById("undoDiscard");
+  if (!b) return;
+  let st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : null;
+  if (!st && currentCharacterId) st = discardStashLoad(currentCharacterId);
+  if (!st) discardStash = null;
+  b.classList.toggle("hidden", !st);
+}
+function resetChanges() {
+  checkDirty();
+  if (!window.__formDirty || !savedForm) {
+    toast("変更はありません（保存した状態のままです）");
+    return;
+  }
+  discardStashSave({ charId: currentCharacterId || null, form: captureForm(), t: Date.now() });
+  const keep = JSON.parse(JSON.stringify(savedForm));
+  restoreForm(JSON.parse(JSON.stringify(keep)));
+  regenPaletteIfEmpty();
+  savedSnap = formSnap(keep);
+  setDirtyUI(false);
+  updateUndoUI();
+  toast("変更を破棄して、保存した状態に戻しました。「↩ 破棄した変更を戻す」で取り消せます", 6000);
+}
+function undoDiscard() {
+  const st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : discardStashLoad(currentCharacterId);
+  if (!st) return;
+  restoreForm(JSON.parse(JSON.stringify(st.form)));
+  regenPaletteIfEmpty();
+  const id = currentCharacterId;
+  discardStash = null;
+  if (id)
+    try {
+      const m = JSON.parse(localStorage.getItem(DISCARD_KEY) || "{}");
+      delete m[id];
+      localStorage.setItem(DISCARD_KEY, JSON.stringify(m));
+    } catch (e) {}
+  updateUndoUI();
+  checkDirty();
+  toast("破棄した変更を戻しました（まだ保存はされていません）", 4000);
+}
+document.getElementById("resetChanges").addEventListener("click", resetChanges);
+document.getElementById("undoDiscard").addEventListener("click", undoDiscard);
 function checkDirty() {
   if (document.getElementById("editorView").classList.contains("hidden")) return;
   if (savedSnap === null) {

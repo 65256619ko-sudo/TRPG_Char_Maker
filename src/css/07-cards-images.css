@@ -451,3 +451,9 @@ input.has-search-ic.has-search-ic {
 .growth-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 8px}
 .growth-chips .hint{margin:0;width:100%}
 .growth-chip{min-width:0;padding:4px 10px}
+/* 変更を破棄 | 保存して…へ を、残りの幅で半分ずつ */
+#editorBar #saveWrap{flex:1 1 auto;min-width:0;display:flex;gap:4px}
+#editorBar #saveWrap button{flex:1 1 0;min-width:0;white-space:normal;line-height:1.15;padding-left:4px;padding-right:4px;overflow:visible}
+#editorBar #resetChanges{border-color:#8a4a5a;color:#ffb3c1;background:transparent}
+.save-state.undo{border-color:#6aa7ff;color:#a9ccff;background:rgba(106,167,255,.12)}
+.save-state.undo.hidden{display:none}

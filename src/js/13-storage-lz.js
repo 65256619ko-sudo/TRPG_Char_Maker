@@ -356,6 +356,8 @@ function showEditor() {
   applyEditorTabs();
   window.scrollTo(0, 0);
   markBaseline();
+  if (discardStash && !discardStash.charId) discardStash = null;
+  updateUndoUI();
   requestAnimationFrame(() => refreshAutoGrow());
 }
 function showHome() {
