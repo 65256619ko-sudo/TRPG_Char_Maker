@@ -3583,6 +3583,9 @@ input.has-search-ic.has-search-ic {
 #editorBar #resetChanges{border-color:#8a4a5a;color:#ffb3c1;background:transparent}
 .save-state.undo{border-color:#6aa7ff;color:#a9ccff;background:rgba(106,167,255,.12)}
 .save-state.undo.hidden{display:none}
+.save-state.undo{animation:undoBlink 1s ease-in-out infinite}
+@keyframes undoBlink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(106,167,255,.0)}50%{opacity:.35;box-shadow:0 0 0 3px rgba(106,167,255,.5)}}
+@media (prefers-reduced-motion: reduce){.save-state.undo{animation:none}}
 /* ===== エラーから該当行へ飛ぶ ===== */
 #message.has-jump {
   display: block;
@@ -5787,7 +5790,7 @@ body.ctx-nosel * {
 </div>
 <div id="viewerView" class="hidden"><div id="viewerBody"></div></div>
 <div id="editorView" class="hidden">
- <div id="editingBar"><span id="editingLabel"></span><button type="button" id="saveState" class="save-state" title="タップで保存"></button><button type="button" id="undoDiscard" class="save-state undo hidden" title="破棄した変更を元に戻します">↩ 破棄した変更を戻す</button></div>
+ <div id="editingBar"><span id="editingLabel"></span><button type="button" id="saveState" class="save-state" title="タップで保存"></button><button type="button" id="undoDiscard" class="save-state undo hidden" title="破棄した変更を元に戻します">↩ 破棄を取り消す</button></div>
 <div id="jsonImportPanel" class="db-panel hidden"><label for="jsonImport">ココフォリアのJSON、または「いあきゃら」のテキストを貼り付けるか、ファイル（.json / .txt）を選択</label><textarea id="jsonImport" placeholder="ここにJSON／いあきゃらテキストを貼り付け" aria-label="読み込むJSONまたはいあきゃらテキスト" style="min-height:110px"></textarea><input id="jsonFile" type="file" accept=".json,.txt,application/json,text/plain" aria-label="JSONまたはテキストファイルを選択"><button class="primary" id="importJSON">入力した内容を反映</button><button type="button" id="closeJsonImport">閉じる</button></div>
 <section id="sec-groupmember"><h2>所属グループ</h2><div><label>所属グループ（複数選択可）</label><div id="characterGroupChecks" class="db-panel" style="max-height:190px;overflow:auto;margin:4px 0"></div><button type="button" id="createCharacterGroup" class="small-btn">＋ 所属グループを作成</button><div id="createCharacterGroupPanel" class="db-panel hidden" style="margin-top:8px;padding:10px"><label for="newCharacterGroupName">新しいグループ名</label><input id="newCharacterGroupName" type="text" maxlength="80" placeholder="グループ名を入力"><div style="display:flex;gap:7px;margin-top:7px"><button type="button" class="primary small-btn" id="confirmCreateCharacterGroup">作成</button><button type="button" class="small-btn" id="cancelCreateCharacterGroup">キャンセル</button></div></div></div></section>
 <section id="sec-profile"><h2>基本キャラ情報</h2><p class="hint">探索者シートの項目です。入力した内容は、JSONの「メモ」欄に見出し付きの文章として書き出されます（空欄の項目は出力されません）。JSONを読み込むと、各欄へ戻ります。</p>
@@ -16050,7 +16053,6 @@ function resetChanges() {
   savedSnap = formSnap(keep);
   setDirtyUI(false);
   updateUndoUI();
-  toast("変更を破棄して、保存した状態に戻しました。「↩ 破棄した変更を戻す」で取り消せます", 6000);
 }
 function undoDiscard() {
   const st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : discardStashLoad(currentCharacterId);
@@ -16067,7 +16069,6 @@ function undoDiscard() {
     } catch (e) {}
   updateUndoUI();
   checkDirty();
-  toast("破棄した変更を戻しました（まだ保存はされていません）", 4000);
 }
 document.getElementById("resetChanges").addEventListener("click", resetChanges);
 document.getElementById("undoDiscard").addEventListener("click", undoDiscard);

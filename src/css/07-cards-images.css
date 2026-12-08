@@ -457,3 +457,6 @@ input.has-search-ic.has-search-ic {
 #editorBar #resetChanges{border-color:#8a4a5a;color:#ffb3c1;background:transparent}
 .save-state.undo{border-color:#6aa7ff;color:#a9ccff;background:rgba(106,167,255,.12)}
 .save-state.undo.hidden{display:none}
+.save-state.undo{animation:undoBlink 1s ease-in-out infinite}
+@keyframes undoBlink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(106,167,255,.0)}50%{opacity:.35;box-shadow:0 0 0 3px rgba(106,167,255,.5)}}
+@media (prefers-reduced-motion: reduce){.save-state.undo{animation:none}}

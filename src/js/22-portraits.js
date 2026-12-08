@@ -259,7 +259,6 @@ function resetChanges() {
   savedSnap = formSnap(keep);
   setDirtyUI(false);
   updateUndoUI();
-  toast("変更を破棄して、保存した状態に戻しました。「↩ 破棄した変更を戻す」で取り消せます", 6000);
 }
 function undoDiscard() {
   const st = discardStash && discardStash.charId === (currentCharacterId || null) ? discardStash : discardStashLoad(currentCharacterId);
@@ -276,7 +275,6 @@ function undoDiscard() {
     } catch (e) {}
   updateUndoUI();
   checkDirty();
-  toast("破棄した変更を戻しました（まだ保存はされていません）", 4000);
 }
 document.getElementById("resetChanges").addEventListener("click", resetChanges);
 document.getElementById("undoDiscard").addEventListener("click", undoDiscard);
