@@ -7073,10 +7073,37 @@ function quickActions(tabId) {
       run: () => {
         const sw = document.getElementById("skillOrderSwitch");
         if (!sw) return;
+        // 今見ている技能を覚えておき、切り替えたあとも同じ技能のところへ合わせる（先頭へは飛ばない）
+        const cats = typeof skillViewMode !== "undefined" && skillViewMode === "cats";
+        const wasOn = sw.checked;
+        let ref = null;
+        if (wasOn) {
+          const it = nearestToViewportCenter("#skillOrderList .palette-order-item");
+          if (it) {
+            const items = [...document.querySelectorAll("#skillOrderList .palette-order-item")];
+            const i = items.indexOf(it);
+            ref = cats ? (skillBlocksCache && skillBlocksCache[i] && skillBlocksCache[i].rows[0]) || null : (skillOrderDraft || [])[i] || null;
+          }
+        } else {
+          ref = nearestToViewportCenter("#skills .row:not(.hidden)");
+        }
         sw.checked = !sw.checked;
         sw.dispatchEvent(new Event("change"));
-        if (sw.checked) document.getElementById("skillOrderPanel").scrollIntoView({ block: "start", behavior: "smooth" });
-        else window.scrollTo({ top: 0, behavior: "smooth" });
+        if (ref) {
+          let target = ref;
+          if (!wasOn) {
+            const items = [...document.querySelectorAll("#skillOrderList .palette-order-item")];
+            const i = cats ? skillBlocksCache.findIndex((b) => b.rows.includes(ref)) : skillOrderDraft.indexOf(ref);
+            target = items[i] || null;
+          }
+          if (target) {
+            target.scrollIntoView({ block: "center" });
+            target.classList.remove("undo-flash");
+            void target.offsetWidth;
+            target.classList.add("undo-flash");
+            setTimeout(() => target.classList.remove("undo-flash"), 1600);
+          }
+        }
         message.textContent = sw.checked ? "並べ替え編集をはじめました。もう一度押すと終了します。" : "並べ替え編集を終了しました。";
       },
     });
@@ -7094,6 +7121,23 @@ function quickActions(tabId) {
   out.push({ id: "guide", label: "やりたいこと一覧", ic: "compass", run: () => openGuide() });
   out.push({ id: "top", label: "先頭へ", ic: "arrowUp", run: () => window.scrollTo({ top: 0, behavior: "smooth" }) });
   return out;
+}
+// 画面の縦の中央にいちばん近い要素（selector に合うもの）を返す
+function nearestToViewportCenter(selector) {
+  const all = [...document.querySelectorAll(selector)].filter((e) => e.offsetParent !== null);
+  if (!all.length) return null;
+  const mid = innerHeight / 2;
+  let best = null,
+    bd = Infinity;
+  all.forEach((e) => {
+    const r = e.getBoundingClientRect();
+    const d = r.top > mid ? r.top - mid : r.bottom < mid ? mid - r.bottom : 0;
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  });
+  return best;
 }
 function updateQuickFabState() {
   const fab = document.getElementById("quickFab");
@@ -9337,9 +9381,9 @@ function filterSkillRows() {
   skills.querySelectorAll(".row").forEach((r) => {
     const nm = (r.querySelector(".skill-name")?.value || "").trim(),
       n = kanaFold(nm);
-    const val = (r.querySelector(".skill-value")?.value || "").trim(),
-      dmg = (r.querySelector(".damage-value")?.value || "").trim() || (rowHasDamage(r) ? "x" : "");
-    const init = !!nm && im.has(nm) && im.get(nm) === val && !dmg;
+    const val = (r.querySelector(".skill-value")?.value || "").trim();
+    // 技能値が初期値のままなら、ダメージ式が付いていても「初期値」として扱う（隠す設定の対象）
+    const init = !!nm && im.has(nm) && im.get(nm) === val;
     r.classList.toggle("is-initial", init);
     syncDamageUi(r);
     const focused = r.contains(document.activeElement);

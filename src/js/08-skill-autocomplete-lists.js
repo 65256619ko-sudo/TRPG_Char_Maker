@@ -197,9 +197,9 @@ function filterSkillRows() {
   skills.querySelectorAll(".row").forEach((r) => {
     const nm = (r.querySelector(".skill-name")?.value || "").trim(),
       n = kanaFold(nm);
-    const val = (r.querySelector(".skill-value")?.value || "").trim(),
-      dmg = (r.querySelector(".damage-value")?.value || "").trim() || (rowHasDamage(r) ? "x" : "");
-    const init = !!nm && im.has(nm) && im.get(nm) === val && !dmg;
+    const val = (r.querySelector(".skill-value")?.value || "").trim();
+    // 技能値が初期値のままなら、ダメージ式が付いていても「初期値」として扱う（隠す設定の対象）
+    const init = !!nm && im.has(nm) && im.get(nm) === val;
     r.classList.toggle("is-initial", init);
     syncDamageUi(r);
     const focused = r.contains(document.activeElement);
