@@ -521,6 +521,29 @@ function renderViewer(c) {
     });
     host.append(sec);
   });
+  // 自作の術・能力（nを入れてすぐ出す）
+  if (Array.isArray(f.abilities) && f.abilities.some((x) => x && (x.name || x.cost || x.effect || (x.rules && x.rules.length)))) {
+    const list = f.abilities.filter((x) => x && (x.name || x.cost || x.effect || (x.rules && x.rules.length)));
+    const sec = vwSec("自作の術・能力", list.length + "件");
+    list.forEach((ab) => {
+      const it = vwEl("div", "vw-item vw-ab"),
+        h = vwEl("div", "vw-ab-h");
+      h.append(vwEl("b", null, ab.name || "（名前なし）"));
+      const go = vwEl("button", "small-btn primary", "nで出す");
+      go.type = "button";
+      go.onclick = () => openAbilityDialog(ab, f.charName, true, f);
+      h.append(go);
+      it.append(h);
+      const cost = String(ab.cost || "").trim();
+      if (cost) it.append(vwEl("pre", "note", "コスト：" + cost.replace(/\n/g, " ／ ")));
+      const eff = String(ab.effect || ab.desc || "").trim();
+      if (eff) it.append(vwEl("pre", "note", eff));
+      const rl = (ab.rules || []).filter((r) => r && r.formula).map((r) => (r.label || "?") + "＝" + r.formula);
+      if (rl.length) it.append(vwEl("div", "note", rl.join("　")));
+      sec.append(it);
+    });
+    host.append(sec);
+  }
   // 外見・所持品・背景・記録（入力のある項目だけ）
   PROFILE_SECTIONS.forEach((sec, si) => {
     if (si === 0) return; // 探索者情報は見出しに出している

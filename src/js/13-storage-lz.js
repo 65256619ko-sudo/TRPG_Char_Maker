@@ -2,7 +2,8 @@
 const STORAGE_KEY = "trpg-character-manager-v1";
 var currentImageId = null,
   currentImageList = [],
-  growthLog = [];
+  growthLog = [],
+  abilities = [];
 var secretBlob = null,
   secretKey = null,
   secretSalt = null,
@@ -219,6 +220,7 @@ function captureForm() {
     lists: readLists(),
     secret: secretBlob || undefined,
     growthLog: growthLog.length ? JSON.parse(JSON.stringify(growthLog)) : undefined,
+    abilities: abilities.length ? JSON.parse(JSON.stringify(abilities)) : undefined,
     imageId: currentImageId || undefined,
     imageList: currentImageList.length > 1 ? [...currentImageList] : undefined,
     palette: paletteOutput.value,
@@ -242,6 +244,8 @@ function captureForm() {
 function restoreForm(d) {
   if (!d) return;
   growthLog = Array.isArray(d.growthLog) ? JSON.parse(JSON.stringify(d.growthLog)) : [];
+  abilities = Array.isArray(d.abilities) ? JSON.parse(JSON.stringify(d.abilities)) : [];
+  if (typeof renderAbilities === "function") renderAbilities();
   names.forEach((n) => {
     const el = document.getElementById("base-" + n);
     if (el) el.value = d.base && d.base[n] != null ? String(d.base[n]) : statFormulas[n];

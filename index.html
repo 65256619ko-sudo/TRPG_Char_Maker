@@ -5774,6 +5774,38 @@ body.ctx-nosel * {
 #viewerBar .hidden {
   display: none !important;
 }
+/* ===== 自作の術・能力 ===== */
+#abilitySec .ab-item{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin:8px 0;background:rgba(255,255,255,.03)}
+#abilitySec .ab-item>summary{cursor:pointer;font-weight:700;padding:2px 0}
+#abilitySec .ab-item textarea{width:100%;min-height:3.2em;resize:vertical;box-sizing:border-box}
+#abilitySec .ab-item label{display:block;margin:8px 0 2px;font-size:.85rem;color:#9fb3c8}
+#abilitySec .ab-rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 34px;gap:6px;margin:4px 0}
+#abilitySec .ab-rule input{min-width:0;width:100%;box-sizing:border-box}
+#abilitySec .ab-rule button{min-width:0;padding:0}
+#abilitySec .ab-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#abilitySec .ab-tools button{min-width:0}
+#abilitySec .ab-run{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#abilitySec .ab-run input{width:5.5em}
+#abilityDialog{z-index:962}
+.ability-card{max-width:560px;width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box}
+.ability-card .ab-n{display:flex;align-items:center;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
+.ability-card .ab-n input{width:5em;text-align:center;font-size:1.2rem}
+.ability-card .ab-n button{min-width:44px;min-height:44px;padding:0;font-size:1.2rem}
+.ability-card .ab-n-hint{font-size:.78rem}
+.ab-block{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.ab-block h3{margin:0 0 4px;font-size:.85rem;color:#9fb3c8;font-weight:700}
+.ab-block pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit}
+.ab-table{width:100%;border-collapse:collapse}
+.ab-table td{padding:5px 4px;border-top:1px solid rgba(255,255,255,.1);vertical-align:middle}
+.ab-table td.l{font-weight:700;white-space:nowrap}
+.ab-table td.f{font-family:ui-monospace,monospace;font-size:.9rem;word-break:break-all}
+.ab-table td.r{text-align:right;font-weight:700;color:#ffd27a;min-width:3.2em}
+.ab-table td.r small{display:block;color:#9fb3c8;font-weight:400;font-size:.7rem}
+.ab-table button{min-width:0;padding:4px 10px}
+.ab-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ab-actions button{min-width:0;flex:1 1 auto}
+.vw-ab .vw-ab-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vw-ab pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font:inherit}
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -5868,6 +5900,12 @@ body.ctx-nosel * {
  <div class="growth-top"><button type="button" id="growthClose">← 戻る</button><h2 id="growthTitle"><svg class="ic ic-l" data-ic="growth" viewBox="0 0 24 24" aria-hidden="true"></svg>成長記録</h2></div>
  <div id="growthList"></div>
  <div id="growthEdit" class="hidden"></div>
+</div></div>
+<div id="abilityDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="abilityTitle"><div class="delete-dialog-card ability-card">
+ <div class="growth-top"><button type="button" id="abilityClose">← 戻る</button><h2 id="abilityTitle">術・能力</h2></div>
+ <div class="ab-n"><label for="abilityN">n =</label><button type="button" id="abilityNMinus" aria-label="nを1減らす">−</button><input id="abilityN" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1"><button type="button" id="abilityNPlus" aria-label="nを1増やす">＋</button><span class="muted ab-n-hint">コストや式の n に入ります</span></div>
+ <div id="abilityBody"></div>
+ <div class="ab-actions" id="abilityActions"></div>
 </div></div>
 <div id="diceDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="diceTitle"><div class="delete-dialog-card dice-card">
  <h2 id="diceTitle"><svg class="ic ic-l" data-ic="dice" viewBox="0 0 24 24" aria-hidden="true"></svg>ダイスを振る</h2>
@@ -11454,7 +11492,8 @@ document.getElementById("copyPalette").onclick = async () => {
 const STORAGE_KEY = "trpg-character-manager-v1";
 var currentImageId = null,
   currentImageList = [],
-  growthLog = [];
+  growthLog = [],
+  abilities = [];
 var secretBlob = null,
   secretKey = null,
   secretSalt = null,
@@ -11671,6 +11710,7 @@ function captureForm() {
     lists: readLists(),
     secret: secretBlob || undefined,
     growthLog: growthLog.length ? JSON.parse(JSON.stringify(growthLog)) : undefined,
+    abilities: abilities.length ? JSON.parse(JSON.stringify(abilities)) : undefined,
     imageId: currentImageId || undefined,
     imageList: currentImageList.length > 1 ? [...currentImageList] : undefined,
     palette: paletteOutput.value,
@@ -11694,6 +11734,8 @@ function captureForm() {
 function restoreForm(d) {
   if (!d) return;
   growthLog = Array.isArray(d.growthLog) ? JSON.parse(JSON.stringify(d.growthLog)) : [];
+  abilities = Array.isArray(d.abilities) ? JSON.parse(JSON.stringify(d.abilities)) : [];
+  if (typeof renderAbilities === "function") renderAbilities();
   names.forEach((n) => {
     const el = document.getElementById("base-" + n);
     if (el) el.value = d.base && d.base[n] != null ? String(d.base[n]) : statFormulas[n];
@@ -13065,6 +13107,7 @@ function collectShareExtra() {
   });
   if (sk.length) out.skills = sk;
   if (Array.isArray(f.growthLog) && f.growthLog.length) out.growthLog = JSON.parse(JSON.stringify(f.growthLog));
+  if (Array.isArray(f.abilities) && f.abilities.length) out.abilities = JSON.parse(JSON.stringify(f.abilities));
   if (f.spMode && sk.some((e) => e.pts)) out.spMode = true;
   return Object.keys(out).length ? out : null;
 }
@@ -13109,6 +13152,25 @@ function applyToolExtra(ex) {
     }
   });
   if (ex.spMode) setSkillPointMode(true);
+  if (Array.isArray(ex.abilities)) {
+    const str = (v, m) => (v == null ? "" : String(v)).slice(0, m || 4000);
+    abilities = ex.abilities
+      .filter((e) => e && typeof e === "object")
+      .slice(0, 50)
+      .map((e) => ({
+        id: str(e.id, 40) || "ab" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: str(e.name, 200),
+        cost: str(e.cost),
+        desc: str(e.desc),
+        effect: str(e.effect),
+        n: str(e.n, 10),
+        rules: (Array.isArray(e.rules) ? e.rules : [])
+          .filter((r) => r && typeof r === "object")
+          .slice(0, 40)
+          .map((r) => ({ label: str(r.label, 60), formula: str(r.formula, 200) })),
+      }));
+    if (typeof renderAbilities === "function") renderAbilities();
+  }
   if (Array.isArray(ex.growthLog)) {
     const str = (v) => (v == null ? "" : String(v)).slice(0, 2000);
     growthLog = ex.growthLog
@@ -14891,6 +14953,7 @@ const GUIDE_GOALS = [
   { g: "出力・共有", t: "友達にキャラを共有したい", d: "リンクまたはファイルで渡す", tab: "", sel: "#editorMore", steps: ["下の「その他」→「共有・出力」を開く", "リンク・画像・ファイル・印刷から選ぶ"], act: ["開く", () => openShareHub({ kind: "editor" })], k: "共有 リンク 画像 友達 送る KP 印刷 PDF" },
   { g: "出力・共有", t: "JSON・テキストを取り込みたい", d: "ココフォリア／いあきゃらから反映", tab: "", sel: "#editorMore", steps: ["「その他」→「反映・読み込み」", "「JSON・いあきゃらテキストを貼り付け」を選び、貼り付けて「反映」"], act: ["開く", () => openImportHub({ kind: "editor" })], k: "取り込み インポート いあきゃら JSON 反映 読み込み 画像 共有リンク" },
   { g: "遊ぶ・育てる", t: "シナリオ後の成長を記録したい", d: "成長・獲得物をシートに反映", tab: "", sel: "#editorMore", steps: ["「成長記録」を開く", "通ったシナリオと増えた技能を記録"], act: ["開く", () => quickClick("openGrowth")], k: "成長 記録 シナリオ 経験" },
+  { g: "遊ぶ・育てる", t: "自作の術・能力を、nを入れてすぐ出したい", d: "コスト・効果・STR=nd6などの式を先に決めておく", tab: "basic", sel: "#abilitySec", steps: ["「自作の術・能力」を開いて、名前・コスト・効果・nで決まる数値の式を書く（式の中のnやMPd6が置き換わります）", "「nで出す」を押して、nを入れる", "ぜんぶ振る／コピー／チャパレに追加／人形を別キャラにする"], act: ["開く", () => { const d = document.getElementById("abilitySec"); if (d) { d.open = true; d.scrollIntoView({ block: "center" }); } }], k: "術 魔術 呪文 自作 n コスト 人形 使い魔 テンプレ 式 MP ダイス" },
   { g: "遊ぶ・育てる", t: "閲覧画面で見たい", d: "読み取り専用の見やすい表示", tab: "", sel: "#editorMore", steps: ["「閲覧で見る」を押す", "技能をタップするとダイスも振れます"], act: ["開く", () => quickClick("openViewerFromEditor")], k: "閲覧 見る ビューア" },
   { g: "遊ぶ・育てる", t: "ダイスを振りたい", d: "1d100、2d6+3 など", tab: "", sel: "#editorMore", steps: ["「ダイスを振る」を開く", "式を入れて「振る」"], act: ["開く", () => quickClick("openDice")], k: "ダイス 振る" },
   { g: "遊ぶ・育てる", t: "同じ設定でNPCを何体も作りたい", d: "能力値を振り直してまとめて作る", tab: "", sel: "#editorMore", steps: ["「連続生成」を開く", "名前と体数を決めて作成"], act: ["開く", () => quickClick("openBatch")], k: "連続生成 NPC まとめて" },
@@ -15322,6 +15385,7 @@ function deriveNewCharacter() {
   f.imageId = null;
   f.imageList = undefined;
   f.growthLog = undefined;
+  f.abilities = undefined;
   f.output = "";
   f.palette = "";
   f.paletteMode = "generated";
@@ -16851,6 +16915,29 @@ function renderViewer(c) {
     });
     host.append(sec);
   });
+  // 自作の術・能力（nを入れてすぐ出す）
+  if (Array.isArray(f.abilities) && f.abilities.some((x) => x && (x.name || x.cost || x.effect || (x.rules && x.rules.length)))) {
+    const list = f.abilities.filter((x) => x && (x.name || x.cost || x.effect || (x.rules && x.rules.length)));
+    const sec = vwSec("自作の術・能力", list.length + "件");
+    list.forEach((ab) => {
+      const it = vwEl("div", "vw-item vw-ab"),
+        h = vwEl("div", "vw-ab-h");
+      h.append(vwEl("b", null, ab.name || "（名前なし）"));
+      const go = vwEl("button", "small-btn primary", "nで出す");
+      go.type = "button";
+      go.onclick = () => openAbilityDialog(ab, f.charName, true, f);
+      h.append(go);
+      it.append(h);
+      const cost = String(ab.cost || "").trim();
+      if (cost) it.append(vwEl("pre", "note", "コスト：" + cost.replace(/\n/g, " ／ ")));
+      const eff = String(ab.effect || ab.desc || "").trim();
+      if (eff) it.append(vwEl("pre", "note", eff));
+      const rl = (ab.rules || []).filter((r) => r && r.formula).map((r) => (r.label || "?") + "＝" + r.formula);
+      if (rl.length) it.append(vwEl("div", "note", rl.join("　")));
+      sec.append(it);
+    });
+    host.append(sec);
+  }
   // 外見・所持品・背景・記録（入力のある項目だけ）
   PROFILE_SECTIONS.forEach((sec, si) => {
     if (si === 0) return; // 探索者情報は見出しに出している
@@ -19301,5 +19388,501 @@ async function pcExtractShare(file) {
   setInterval(() => {
     if (inEditor() && !document.hidden && !applying) window.editHistRecord();
   }, 2500);
+})();
+// ===== 自作の術・能力：ルールを先に決めておき、n を入れたらすぐ出力 =====
+// 例）粘土人形：コスト「nMP」、決定ルール「STR=nd6／CON=nd6+2／SIZ=nd6／DEX=nd6／装甲=n」
+// データはキャラクターの保存データ（abilities）に入る。 { id, name, cost, desc, effect, rules:[{label, formula}], n }
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const norm = (t) =>
+    String(t == null ? "" : t)
+      .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[Ｄ]/g, "d")
+      .replace(/[＋－×÷（）]/g, (m) => ({ "＋": "+", "－": "-", "×": "*", "÷": "/", "（": "(", "）": ")" })[m]);
+  // n（または全角のｎ）を数字に置き換える。nd6・nMP・n時間 は置き換え、none・and などの英単語の中は触らない
+  window.abSub = function (text, n) {
+    return String(text == null ? "" : text).replace(/(?<![A-Za-z0-9_])[nｎ](?=[dDｄＤ][\dA-Z\u3040-\u30ff\u3400-\u9fff]|(?![a-z]))/g, String(n));
+  };
+  // 式の中の名前（MP・POW・SAN など）を、そのキャラの数値に置き換える。MPd6・1dMP・{MP}d6・3d6+MP・POW*5 のどれも可
+  function abResolveNames(t, ctx) {
+    const keys = Object.keys(ctx)
+      .filter((k) => k && Number.isFinite(Number(ctx[k])))
+      .sort((a, b) => b.length - a.length);
+    const val = (n) => {
+      const k = keys.find((x) => x.toLowerCase() === String(n).toLowerCase());
+      return k == null ? null : Number(ctx[k]);
+    };
+    t = t.replace(/\{([^{}]+)\}/g, (m, n) => {
+      const v = val(n.trim());
+      if (v == null) throw Error("「" + n + "」の値が見つかりません");
+      return String(v);
+    });
+    if (typeof substDiceNames === "function") t = substDiceNames(t, ctx);
+    keys.forEach((k) => {
+      const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      t = t.replace(new RegExp("(?<![A-Za-z0-9_])" + esc + "(?![A-Za-z0-9_])", "gi"), String(ctx[k]));
+    });
+    return t;
+  }
+  // 表示用：式の中の名前がキャラの数値として見つかるか（チャパレでは {MP}d6 の形にする）
+  function abToPalette(f, ctx) {
+    let t = f.replace(/\s+/g, "");
+    Object.keys(ctx || {})
+      .sort((a, b) => b.length - a.length)
+      .forEach((k) => {
+        const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        t = t.replace(new RegExp("(^|[^A-Za-z0-9_{])" + esc + "(?=[dD]\\d)", "g"), "$1{" + k + "}");
+        t = t.replace(new RegExp("(\\d[dD])" + esc + "(?![A-Za-z0-9_}])", "g"), "$1{" + k + "}");
+        t = t.replace(new RegExp("(^|[+\\-*/(])" + esc + "(?=$|[+\\-*/)])", "g"), "$1{" + k + "}");
+      });
+    return t;
+  }
+  // いまの能力値・基本ステータス・派生ステータス（MP・SANなど）の数値。閲覧画面では、見ているキャラの保存データから
+  function formStatCtx(form) {
+    if (!form) return typeof liveStatCtx === "function" ? liveStatCtx() : {};
+    const ctx = {};
+    names.forEach((n) => {
+      const v = statTotal(form.base && form.base[n], form.baseAdd && form.baseAdd[n], form.baseOther && form.baseOther[n]);
+      if (/^\d+$/.test(v)) ctx[n] = Number(v);
+    });
+    const dl = Array.isArray(form.derived) && form.derived.length ? form.derived : derivedDefinitions;
+    for (let k = 0; k < 2; k++)
+      dl.forEach((d) => {
+        const n = d && d.name,
+          f = String((d && d.formula) || "").trim();
+        if (!n || !f || ctx[n] != null) return;
+        try {
+          const v = Number(resolveExpr(f, ctx));
+          if (Number.isFinite(v)) ctx[n] = v;
+        } catch (e) {}
+      });
+    return ctx;
+  }
+  // 式を振る。{ total, detail }。ダイスが無い式は計算だけ
+  window.abRoll = function (formula, ctx) {
+    let t = norm(formula).replace(/\s+/g, "");
+    if (!t) throw Error("式が空です");
+    if (ctx && Object.keys(ctx).length) t = abResolveNames(t, ctx);
+    const s0 = t.toLowerCase();
+    const parts = [];
+    const num = s0.replace(/(\d*)d(\d+)/g, (_, c, d) => {
+      const cnt = c === "" ? 1 : Number(c),
+        faces = Number(d);
+      if (!(cnt >= 1 && cnt <= 1000 && faces >= 1 && faces <= 100000)) throw Error("ダイスの個数は1〜1000、面は1〜100000にしてください");
+      const rs = [];
+      let sum = 0;
+      for (let i = 0; i < cnt; i++) {
+        const v = 1 + Math.floor(Math.random() * faces);
+        rs.push(v);
+        sum += v;
+      }
+      parts.push(cnt + "d" + faces + (cnt <= 12 ? "[" + rs.join(",") + "]" : "=" + sum));
+      return String(sum);
+    });
+    const total = rollFormula(num);
+    return { total, detail: parts.join(" ") };
+  };
+  const newId = () => "ab" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const STAT_PRESET = [
+    ["STR", "nd6"],
+    ["CON", "nd6+2"],
+    ["SIZ", "nd6"],
+    ["DEX", "nd6"],
+    ["装甲", "n"],
+  ];
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+
+  // ---------- 編集画面の欄 ----------
+  const host = $("listFields");
+  const sec = document.createElement("details");
+  sec.className = "profile-block";
+  sec.id = "abilitySec";
+  sec.innerHTML =
+    '<summary>自作の術・能力（nを入れてすぐ出す）</summary><p class="hint">コスト・説明・効果と、「n で決まる数値の式」（例：STR=nd6、装甲=n）を先に書いておくと、n を入れるだけで内容の表示・ダイス・コピー・チャパレ追加・人形のキャラ化ができます。式や文の中の n（nd6、nMP、n時間など）が数字に置き換わります。</p><div id="abilityList"></div>';
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "small-btn list-add";
+  addBtn.textContent = "＋ 術・能力を追加";
+  addBtn.onclick = () => {
+    abilities.push({ id: newId(), name: "", cost: "", desc: "", effect: "", rules: [], n: "" });
+    window.renderAbilities(abilities.length - 1);
+    notifyChanged();
+  };
+  sec.append(addBtn);
+  if (host) host.append(sec);
+
+  function notifyChanged() {
+    sec.dispatchEvent(new Event("input", { bubbles: true }));
+    sec.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function field(item, key, label, rows, ph) {
+    const w = document.createElement("div");
+    const l = document.createElement("label");
+    l.textContent = label;
+    const t = document.createElement("textarea");
+    t.rows = rows;
+    t.value = item[key] || "";
+    t.placeholder = ph || "";
+    t.addEventListener("input", () => (item[key] = t.value));
+    w.append(l, t);
+    return w;
+  }
+  window.renderAbilities = function (openIdx) {
+    const list = $("abilityList");
+    if (!list) return;
+    list.textContent = "";
+    abilities.forEach((item, i) => {
+      const d = document.createElement("details");
+      d.className = "ab-item";
+      if (i === openIdx || (openIdx == null && abilities.length === 1 && !item.name)) d.open = true;
+      const sm = document.createElement("summary");
+      const setSum = () => (sm.textContent = item.name || "（名前なし）");
+      setSum();
+      d.append(sm);
+      const nl = document.createElement("label");
+      nl.textContent = "名前";
+      const ni = document.createElement("input");
+      ni.type = "text";
+      ni.value = item.name || "";
+      ni.placeholder = "例：粘土人形の術";
+      ni.addEventListener("input", () => {
+        item.name = ni.value;
+        setSum();
+      });
+      d.append(nl, ni);
+      d.append(field(item, "cost", "コスト（nが使えます）", 3, "例：nMP\nn時間の坐禅と詠唱\n粘土"));
+      d.append(field(item, "desc", "説明", 3, ""));
+      d.append(field(item, "effect", "効果（nが使えます）", 4, "例：nMPの込められた粘土ができる…"));
+      const rl = document.createElement("label");
+      rl.textContent = "nで決まる数値（名前 ＝ 式。nが入ります）";
+      d.append(rl);
+      const rbox = document.createElement("div");
+      const drawRules = () => {
+        rbox.textContent = "";
+        item.rules.forEach((r, k) => {
+          const row = document.createElement("div");
+          row.className = "ab-rule";
+          const a = document.createElement("input");
+          a.type = "text";
+          a.value = r.label || "";
+          a.placeholder = "STR";
+          a.setAttribute("aria-label", "数値の名前");
+          a.addEventListener("input", () => (r.label = a.value));
+          const b = document.createElement("input");
+          b.type = "text";
+          b.value = r.formula || "";
+          b.placeholder = "nd6+2";
+          b.setAttribute("aria-label", "式（nが使えます）");
+          b.autocapitalize = "off";
+          b.spellcheck = false;
+          b.addEventListener("input", () => (r.formula = b.value));
+          const x = document.createElement("button");
+          x.type = "button";
+          x.textContent = "×";
+          x.setAttribute("aria-label", "この行を消す");
+          x.onclick = () => {
+            item.rules.splice(k, 1);
+            drawRules();
+            notifyChanged();
+          };
+          row.append(a, b, x);
+          rbox.append(row);
+        });
+      };
+      drawRules();
+      d.append(rbox);
+      const tools = document.createElement("div");
+      tools.className = "ab-tools";
+      const addR = document.createElement("button");
+      addR.type = "button";
+      addR.className = "small-btn";
+      addR.textContent = "＋ 行を追加";
+      addR.onclick = () => {
+        item.rules.push({ label: "", formula: "" });
+        drawRules();
+        const ins = rbox.querySelectorAll("input");
+        if (ins.length) ins[ins.length - 2].focus();
+      };
+      const pre = document.createElement("button");
+      pre.type = "button";
+      pre.className = "small-btn";
+      pre.textContent = "STR・CON・SIZ・DEX・装甲を入れる";
+      pre.onclick = () => {
+        STAT_PRESET.forEach(([label, formula]) => {
+          const ex = item.rules.find((r) => r.label === label);
+          if (ex) ex.formula = ex.formula || formula;
+          else item.rules.push({ label, formula });
+        });
+        drawRules();
+        notifyChanged();
+      };
+      tools.append(addR, pre);
+      d.append(tools);
+      const run = document.createElement("div");
+      run.className = "ab-run";
+      const nIn = document.createElement("input");
+      nIn.type = "number";
+      nIn.inputMode = "numeric";
+      nIn.min = "1";
+      nIn.value = item.n || "";
+      nIn.placeholder = "n";
+      nIn.setAttribute("aria-label", "n の値");
+      nIn.addEventListener("input", () => (item.n = nIn.value));
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "primary";
+      go.textContent = "nで出す";
+      go.onclick = () => window.openAbilityDialog(item, $("charName").value);
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "danger small-btn";
+      del.textContent = "削除";
+      del.onclick = async () => {
+        const ok = await askDialog({ title: "「" + (item.name || "名前なし") + "」を削除しますか？", okText: "削除", danger: true });
+        if (ok === null || ok === false) return;
+        abilities.splice(i, 1);
+        window.renderAbilities();
+        notifyChanged();
+      };
+      run.append(document.createTextNode("n ="), nIn, go, del);
+      d.append(run);
+      list.append(d);
+    });
+    sec.classList.toggle("has-items", abilities.length > 0);
+  };
+  window.renderAbilities();
+
+  // ---------- 出力ダイアログ ----------
+  const dlg = $("abilityDialog"),
+    body = $("abilityBody"),
+    acts = $("abilityActions"),
+    nField = $("abilityN");
+  let cur = null; // { item, owner, results:{index:{total,detail}} }
+  const ctxNow = () => {
+    try {
+      return formStatCtx(cur && cur.viewer ? cur.form : null);
+    } catch (e) {
+      return {};
+    }
+  };
+  const curN = () => Math.max(1, Math.min(1000, Math.floor(Number(nField.value)) || 1));
+  const rulesOf = () => (cur.item.rules || []).filter((r) => r && (r.label || r.formula) && String(r.formula || "").trim());
+  function textOf() {
+    const n = curN(),
+      it = cur.item,
+      L = [];
+    L.push("【" + (it.name || "術・能力") + "】n=" + n);
+    if ((it.cost || "").trim()) L.push("コスト：" + abSub(it.cost, n).trim().replace(/\n/g, " ／ "));
+    if ((it.desc || "").trim()) L.push("説明：" + abSub(it.desc, n).trim());
+    if ((it.effect || "").trim()) L.push("効果：" + abSub(it.effect, n).trim());
+    rulesOf().forEach((r, i) => {
+      const f = abSub(r.formula, n),
+        res = cur.results[i];
+      L.push((r.label || "?") + "：" + f + (res ? " → " + res.total : ""));
+    });
+    return L.join("\n");
+  }
+  function render() {
+    const n = curN(),
+      it = cur.item;
+    $("abilityTitle").textContent = it.name || "術・能力";
+    body.textContent = "";
+    const blk = (title, text) => {
+      if (!(text || "").trim()) return;
+      const b = document.createElement("div");
+      b.className = "ab-block";
+      const h = document.createElement("h3");
+      h.textContent = title;
+      const p = document.createElement("pre");
+      p.textContent = abSub(text, n).trim();
+      b.append(h, p);
+      body.append(b);
+    };
+    blk("コスト", it.cost);
+    blk("説明", it.desc);
+    blk("効果", it.effect);
+    const rs = rulesOf();
+    if (rs.length) {
+      const b = document.createElement("div");
+      b.className = "ab-block";
+      const h = document.createElement("h3");
+      h.textContent = "nで決まる数値";
+      b.append(h);
+      const tb = document.createElement("table");
+      tb.className = "ab-table";
+      rs.forEach((r, i) => {
+        const tr = document.createElement("tr");
+        const l = document.createElement("td"),
+          f = document.createElement("td"),
+          v = document.createElement("td"),
+          g = document.createElement("td");
+        l.className = "l";
+        l.textContent = r.label || "?";
+        f.className = "f";
+        f.textContent = abSub(r.formula, n);
+        v.className = "r";
+        const res = cur.results[i];
+        if (res) {
+          v.textContent = String(res.total);
+          if (res.detail) {
+            const sm = document.createElement("small");
+            sm.textContent = res.detail;
+            v.append(sm);
+          }
+        } else v.textContent = "—";
+        const bt = document.createElement("button");
+        bt.type = "button";
+        bt.textContent = res ? "振り直す" : "振る";
+        bt.onclick = () => {
+          rollOne(i);
+          render();
+        };
+        g.append(bt);
+        tr.append(l, f, v, g);
+        tb.append(tr);
+      });
+      b.append(tb);
+      body.append(b);
+    }
+    if (!body.children.length) {
+      const p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "コスト・説明・効果・式が空です。編集画面で書いてください。";
+      body.append(p);
+    }
+    renderActions(rs.length > 0);
+  }
+  function rollOne(i) {
+    const r = rulesOf()[i];
+    try {
+      cur.results[i] = abRoll(abSub(r.formula, curN()), ctxNow());
+    } catch (e) {
+      cur.results[i] = { total: "式を確認", detail: String(e.message || e) };
+    }
+  }
+  function mkBtn(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    if (cls) b.className = cls;
+    b.textContent = text;
+    b.onclick = fn;
+    return b;
+  }
+  function renderActions(hasRules) {
+    acts.textContent = "";
+    if (hasRules)
+      acts.append(
+        mkBtn("ぜんぶ振る", "primary", () => {
+          rulesOf().forEach((_, i) => rollOne(i));
+          render();
+        }),
+      );
+    acts.append(
+      mkBtn("コピー", "", async () => {
+        try {
+          await navigator.clipboard.writeText(textOf());
+          toast("コピーしました");
+        } catch (e) {
+          toast("コピーできませんでした");
+        }
+      }),
+    );
+    if (!cur.viewer)
+    acts.append(
+      mkBtn("メモに追記", "", () => {
+        const m = $("memo");
+        m.value = (m.value ? m.value.replace(/\s*$/, "") + "\n\n" : "") + textOf();
+        m.dispatchEvent(new Event("input", { bubbles: true }));
+        m.dispatchEvent(new Event("change", { bubbles: true }));
+        toast("メモに追記しました");
+      }),
+    );
+    if (hasRules) {
+      if (!cur.viewer)
+      acts.append(
+        mkBtn("チャパレに追加", "", () => {
+          const n = curN(),
+            lines = getPaletteCommandLines();
+          let c = 0;
+          rulesOf().forEach((r) => {
+            const f = abToPalette(norm(abSub(r.formula, n)), ctxNow());
+            if (!DICE_ANY_RE.test(f.replace(/\{[^{}]+\}/g, "1"))) return;
+            const label = ((cur.item.name || "術") + " " + (r.label || "")).replace(/[【】]/g, "").trim();
+            lines.push(f + " 【" + label + "】");
+            c++;
+          });
+          if (!c) return toast("ダイスの式がないので、追加するものがありません");
+          commitExtraCommands(lines);
+          toast("チャパレに" + c + "行追加しました");
+        }),
+      );
+      acts.append(mkBtn("人形（別キャラ）を作る", "", makeDoll));
+    }
+  }
+  const STATS = ["STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU"];
+  async function makeDoll() {
+    const n = curN(),
+      it = cur.item,
+      rs = rulesOf();
+    rs.forEach((_, i) => {
+      if (!cur.results[i]) rollOne(i);
+    });
+    const name = await askDialog({ title: "作るキャラクターの名前", desc: "n=" + n + " の結果で、ステータスを入れた別のキャラクターをホームに作ります。", value: (it.name || "人形") + " n=" + n, okText: "作る" });
+    if (!name || !String(name).trim()) return render();
+    const base = {},
+      extrasArr = [];
+    rs.forEach((r, i) => {
+      const label = String(r.label || "").trim().toUpperCase(),
+        v = cur.results[i] && cur.results[i].total;
+      if (!label || typeof v !== "number") return;
+      if (STATS.includes(label)) base[label] = String(Math.round(v));
+      else extrasArr.push({ name: String(r.label).trim(), value: String(v) });
+    });
+    const owner = (cur.owner || "").trim();
+    const form = {
+      base: { ...statFormulas, ...base },
+      derived: derivedDefinitions,
+      skills: [{ name: "", value: "" }],
+      extras: extrasArr,
+      charName: String(name).trim(),
+      playerName: "",
+      memo: "【作成元】" + (owner ? owner + "の" : "") + (it.name || "術") + "（n=" + n + "）\n" + textOf(),
+    };
+    const rec = { id: uid(), groupId: currentGroupIds[0] || null, groupIds: [...currentGroupIds], createdAt: new Date().toISOString(), name: form.charName, form, updatedAt: new Date().toISOString() };
+    managerData.characters.push(rec);
+    if (persistManagerData()) {
+      if (typeof renderHome === "function") renderHome();
+      toast("「" + form.charName + "」をホームに作りました", 3500);
+    } else {
+      managerData.characters.pop();
+      toast("保存できませんでした");
+    }
+  }
+  window.openAbilityDialog = function (item, owner, viewer, form) {
+    cur = { item, owner: owner || "", results: {}, viewer: !!viewer, form: form || null };
+    nField.value = String(Math.max(1, Math.floor(Number(item.n)) || 1));
+    dlg.classList.remove("hidden");
+    render();
+  };
+  const setN = (v) => {
+    nField.value = String(Math.max(1, Math.min(1000, v)));
+    if (cur) {
+      cur.item.n = nField.value;
+      cur.results = {};
+      render();
+    }
+  };
+  $("abilityNMinus").onclick = () => setN(curN() - 1);
+  $("abilityNPlus").onclick = () => setN(curN() + 1);
+  nField.addEventListener("input", () => {
+    if (!cur) return;
+    cur.item.n = String(curN());
+    cur.results = {};
+    render();
+  });
+  $("abilityClose").onclick = () => {
+    dlg.classList.add("hidden");
+    if (!cur || !cur.viewer) if (!$("editorView").classList.contains("hidden")) window.renderAbilities();
+  };
 })();
 </script></body></html>

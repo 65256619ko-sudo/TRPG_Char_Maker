@@ -1,0 +1,32 @@
+/* ===== 自作の術・能力 ===== */
+#abilitySec .ab-item{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;margin:8px 0;background:rgba(255,255,255,.03)}
+#abilitySec .ab-item>summary{cursor:pointer;font-weight:700;padding:2px 0}
+#abilitySec .ab-item textarea{width:100%;min-height:3.2em;resize:vertical;box-sizing:border-box}
+#abilitySec .ab-item label{display:block;margin:8px 0 2px;font-size:.85rem;color:#9fb3c8}
+#abilitySec .ab-rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) 34px;gap:6px;margin:4px 0}
+#abilitySec .ab-rule input{min-width:0;width:100%;box-sizing:border-box}
+#abilitySec .ab-rule button{min-width:0;padding:0}
+#abilitySec .ab-tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#abilitySec .ab-tools button{min-width:0}
+#abilitySec .ab-run{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#abilitySec .ab-run input{width:5.5em}
+#abilityDialog{z-index:962}
+.ability-card{max-width:560px;width:calc(100% - 24px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box}
+.ability-card .ab-n{display:flex;align-items:center;gap:6px;margin:6px 0 10px;flex-wrap:wrap}
+.ability-card .ab-n input{width:5em;text-align:center;font-size:1.2rem}
+.ability-card .ab-n button{min-width:44px;min-height:44px;padding:0;font-size:1.2rem}
+.ability-card .ab-n-hint{font-size:.78rem}
+.ab-block{margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.ab-block h3{margin:0 0 4px;font-size:.85rem;color:#9fb3c8;font-weight:700}
+.ab-block pre{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit}
+.ab-table{width:100%;border-collapse:collapse}
+.ab-table td{padding:5px 4px;border-top:1px solid rgba(255,255,255,.1);vertical-align:middle}
+.ab-table td.l{font-weight:700;white-space:nowrap}
+.ab-table td.f{font-family:ui-monospace,monospace;font-size:.9rem;word-break:break-all}
+.ab-table td.r{text-align:right;font-weight:700;color:#ffd27a;min-width:3.2em}
+.ab-table td.r small{display:block;color:#9fb3c8;font-weight:400;font-size:.7rem}
+.ab-table button{min-width:0;padding:4px 10px}
+.ab-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ab-actions button{min-width:0;flex:1 1 auto}
+.vw-ab .vw-ab-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vw-ab pre{margin:4px 0 0;white-space:pre-wrap;word-break:break-word;font:inherit}

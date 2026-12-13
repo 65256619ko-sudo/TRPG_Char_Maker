@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/13-viewer-modes.css">
 <link rel="stylesheet" href="css/14-multi-damage.css">
 <link rel="stylesheet" href="css/15-share-hub.css">
+<link rel="stylesheet" href="css/16-abilities.css">
 <!--@/css--></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -113,6 +114,12 @@
  <div id="growthList"></div>
  <div id="growthEdit" class="hidden"></div>
 </div></div>
+<div id="abilityDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="abilityTitle"><div class="delete-dialog-card ability-card">
+ <div class="growth-top"><button type="button" id="abilityClose">← 戻る</button><h2 id="abilityTitle">術・能力</h2></div>
+ <div class="ab-n"><label for="abilityN">n =</label><button type="button" id="abilityNMinus" aria-label="nを1減らす">−</button><input id="abilityN" type="number" inputmode="numeric" min="1" max="1000" step="1" value="1"><button type="button" id="abilityNPlus" aria-label="nを1増やす">＋</button><span class="muted ab-n-hint">コストや式の n に入ります</span></div>
+ <div id="abilityBody"></div>
+ <div class="ab-actions" id="abilityActions"></div>
+</div></div>
 <div id="diceDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="diceTitle"><div class="delete-dialog-card dice-card">
  <h2 id="diceTitle"><svg class="ic ic-l" data-ic="dice" viewBox="0 0 24 24" aria-hidden="true"></svg>ダイスを振る</h2>
  <div class="dice-row"><input id="diceFormula" value="1d100" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="ダイスの式（例：2d6+3）"><button type="button" class="primary" id="diceRoll">振る</button></div>
@@ -204,4 +211,5 @@
 <script src="js/29-pixel-code.js"></script>
 <script src="js/30-history-back.js"></script>
 <script src="js/31-edit-undo.js"></script>
+<script src="js/32-abilities.js"></script>
 <!--@/js--></body></html>

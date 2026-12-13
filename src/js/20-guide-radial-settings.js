@@ -375,6 +375,7 @@ function deriveNewCharacter() {
   f.imageId = null;
   f.imageList = undefined;
   f.growthLog = undefined;
+  f.abilities = undefined;
   f.output = "";
   f.palette = "";
   f.paletteMode = "generated";

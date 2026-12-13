@@ -256,6 +256,7 @@ function collectShareExtra() {
   });
   if (sk.length) out.skills = sk;
   if (Array.isArray(f.growthLog) && f.growthLog.length) out.growthLog = JSON.parse(JSON.stringify(f.growthLog));
+  if (Array.isArray(f.abilities) && f.abilities.length) out.abilities = JSON.parse(JSON.stringify(f.abilities));
   if (f.spMode && sk.some((e) => e.pts)) out.spMode = true;
   return Object.keys(out).length ? out : null;
 }
@@ -300,6 +301,25 @@ function applyToolExtra(ex) {
     }
   });
   if (ex.spMode) setSkillPointMode(true);
+  if (Array.isArray(ex.abilities)) {
+    const str = (v, m) => (v == null ? "" : String(v)).slice(0, m || 4000);
+    abilities = ex.abilities
+      .filter((e) => e && typeof e === "object")
+      .slice(0, 50)
+      .map((e) => ({
+        id: str(e.id, 40) || "ab" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        name: str(e.name, 200),
+        cost: str(e.cost),
+        desc: str(e.desc),
+        effect: str(e.effect),
+        n: str(e.n, 10),
+        rules: (Array.isArray(e.rules) ? e.rules : [])
+          .filter((r) => r && typeof r === "object")
+          .slice(0, 40)
+          .map((r) => ({ label: str(r.label, 60), formula: str(r.formula, 200) })),
+      }));
+    if (typeof renderAbilities === "function") renderAbilities();
+  }
   if (Array.isArray(ex.growthLog)) {
     const str = (v) => (v == null ? "" : String(v)).slice(0, 2000);
     growthLog = ex.growthLog
