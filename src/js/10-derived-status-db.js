@@ -218,6 +218,19 @@ function transformDamageFormula(raw, stats, derived, db, keepDB) {
     userVars.push("{" + name.trim() + "}");
     return token;
   });
+  // 名前を先に書くダイス：MPd6 → {MP}D6、POWd(INT) → {POW}D(INT)、MPd装甲 → {MP}D{装甲}（MP個の6面ダイス）
+  {
+    const pre = Object.keys({ ...stats, ...derived }).concat(["STR", "CON", "POW", "DEX", "APP", "SIZ", "INT", "EDU", "HP", "MP", "SAN"]).filter(Boolean);
+    const preNames = [...new Set(pre.map((x) => x.toUpperCase()))].sort((a, b) => b.length - a.length);
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const altNames = preNames.map(esc).join("|");
+    const re = new RegExp("(^|[^A-Za-z0-9_])(" + altNames + ")d\\s*(?=\\d|\\(|\\{|\uE002|(?:" + altNames + ")(?![A-Za-z0-9_]))", "gi");
+    s = s.replace(re, (_, pfx, name) => {
+      const token = "\uE002" + userVars.length + "\uE003";
+      userVars.push("{" + (preNames.length && Object.keys({ ...stats, ...derived }).find((k) => k.toUpperCase() === name.toUpperCase()) || name.toUpperCase()) + "}D");
+      return pfx + token;
+    });
+  }
   // DB保持モード：DBを展開せず {DB個数}D{DB面} にする（DBが0でも式から消さない）。分解できない式は従来どおり展開。
   if (keepDB) {
     const dbParts = dbLabelParts(db);
