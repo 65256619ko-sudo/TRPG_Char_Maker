@@ -111,9 +111,12 @@ function substDiceNames(s, ctx) {
     const v = val(n);
     return v == null ? m : c + "d" + v;
   });
-  return s.replace(/([A-Za-z_][A-Za-z0-9_]*|[\u3040-\u30ff\u3400-\u9fff々ー]+)d(?=\d)/gi, (m, n) => {
+  // MPd6 → 15d6、2MPd6 / 2*MPd6 → 30d6（MP×2個の6面ダイス）
+  return s.replace(/(\d+(?:\.\d+)?\s*[*×]?\s*)?([A-Za-z_][A-Za-z0-9_]*|[\u3040-\u30ff\u3400-\u9fff々ー]+)d(?=\d)/gi, (m, mul, n) => {
     const v = val(n);
-    return v == null ? m : String(v) + "d";
+    if (v == null) return m;
+    const k = mul ? parseFloat(mul) : 1;
+    return String(Math.floor(Number(v) * k)) + "d";
   });
 }
 // いま画面にある能力値・基本ステータスの数値（「その他」の1dMPなどを振るときに使う）

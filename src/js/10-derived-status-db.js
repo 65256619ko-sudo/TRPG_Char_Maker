@@ -224,10 +224,13 @@ function transformDamageFormula(raw, stats, derived, db, keepDB) {
     const preNames = [...new Set(pre.map((x) => x.toUpperCase()))].sort((a, b) => b.length - a.length);
     const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const altNames = preNames.map(esc).join("|");
-    const re = new RegExp("(^|[^A-Za-z0-9_])(" + altNames + ")d\\s*(?=\\d|\\(|\\{|\uE002|(?:" + altNames + ")(?![A-Za-z0-9_]))", "gi");
-    s = s.replace(re, (_, pfx, name) => {
+    const re = new RegExp("(^|[^A-Za-z0-9_.])(\\d+(?:\\.\\d+)?\\s*[*×]?\\s*)?(" + altNames + ")d\\s*(?=\\d|\\(|\\{|\uE002|(?:" + altNames + ")(?![A-Za-z0-9_]))", "gi");
+    s = s.replace(re, (_, pfx, mul, name) => {
+      const k = mul ? mul.replace(/[*×\s]/g, "") : "";
       const token = "\uE002" + userVars.length + "\uE003";
-      userVars.push("{" + (preNames.length && Object.keys({ ...stats, ...derived }).find((k) => k.toUpperCase() === name.toUpperCase()) || name.toUpperCase()) + "}D");
+      const ref = "{" + (Object.keys({ ...stats, ...derived }).find((x) => x.toUpperCase() === name.toUpperCase()) || name.toUpperCase()) + "}";
+      // 2MPd6 → (MP×2)個の6面ダイス
+      userVars.push(k ? "(" + ref + "*" + k + ")D" : ref + "D");
       return pfx + token;
     });
   }

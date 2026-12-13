@@ -40,6 +40,8 @@
       .sort((a, b) => b.length - a.length)
       .forEach((k) => {
         const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // 2MPd6 / 2*MPd6 → ({MP}*2)d6（MP×2個）
+        t = t.replace(new RegExp("(^|[^A-Za-z0-9_.{])(\\d+(?:\\.\\d+)?)\\*?" + esc + "(?=[dD]\\d)", "g"), "$1({" + k + "}*$2)");
         t = t.replace(new RegExp("(^|[^A-Za-z0-9_{])" + esc + "(?=[dD]\\d)", "g"), "$1{" + k + "}");
         t = t.replace(new RegExp("(\\d[dD])" + esc + "(?![A-Za-z0-9_}])", "g"), "$1{" + k + "}");
         t = t.replace(new RegExp("(^|[+\\-*/(])" + esc + "(?=$|[+\\-*/)])", "g"), "$1{" + k + "}");
