@@ -23,6 +23,7 @@ function cardActionList(c, removeFrom) {
   const acts = [
     { id: "edit", label: "編集", ic: "user", primary: true, run: () => openCharacter(c.id) },
     { id: "viewer", label: "閲覧", ic: "eye", run: () => showViewer(c.id) },
+    { id: "play", label: "プレイ", ic: "dice", run: () => playOpen(c.id) },
     { id: "share", label: "共有・出力", ic: "share", run: () => openShareHub({ kind: "card", id: c.id }) },
     { id: "growth", label: "成長", ic: "growth", run: () => openCardGrowth(c.id) },
     {

@@ -333,13 +333,17 @@ function restoreForm(d) {
 }
 function setScreen(mode, title, subtitle) {
   const home = mode === "home",
-    vw = mode === "viewer";
+    vw = mode === "viewer",
+    pl = mode === "play";
   document.body.classList.toggle("home-mode", home);
-  document.body.classList.toggle("editor-mode", !home && !vw);
+  document.body.classList.toggle("editor-mode", !home && !vw && !pl);
   document.body.classList.toggle("viewer-mode", vw);
+  document.body.classList.toggle("play-mode", pl);
   document.body.classList.remove("group-mode");
   document.getElementById("viewerView").classList.toggle("hidden", !vw);
-  const view = document.getElementById(home ? "homeView" : vw ? "viewerView" : "editorView");
+  const plv = document.getElementById("playView");
+  if (plv) plv.classList.toggle("hidden", !pl);
+  const view = document.getElementById(home ? "homeView" : vw ? "viewerView" : pl ? "playView" : "editorView");
   view.classList.remove("view-enter");
   void view.offsetWidth;
   view.classList.add("view-enter");

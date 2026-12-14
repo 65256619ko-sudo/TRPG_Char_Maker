@@ -128,6 +128,9 @@ const BACKUP_SETTING_KEYS = [
   "trpgCharmakerAutoUpdate_v1",
   "trpgCharmakerRollMode_v1",
   "trpgCharmakerHomeSort_v1",
+  "trpg_play_favs_v1",
+  "trpg_play_tables_v1",
+  "trpg_play_set_v1",
 ];
 function collectBackupSettings() {
   const o = {};

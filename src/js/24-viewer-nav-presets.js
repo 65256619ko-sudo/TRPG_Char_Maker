@@ -41,6 +41,10 @@ document.getElementById("viewerBack").onclick = () => {
   if (viewerSrc === "editor") returnToEditorFromViewer();
   else showHome();
 };
+document.getElementById("viewerPlay").onclick = () => {
+  if (viewerSrc === "list" && viewerId) playOpen(viewerId);
+  else toast("保存したキャラクターから開けます");
+};
 document.getElementById("viewerEdit").onclick = () => {
   if (viewerSrc === "list" && viewerId) openCharacter(viewerId);
 };

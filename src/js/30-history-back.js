@@ -25,6 +25,7 @@
     const b = document.body.classList;
     if (b.contains("group-mode")) return Math.max(1, groupDepth());
     if (b.contains("editor-mode")) return groupDepth() + 1;
+    if (b.contains("play-mode")) return groupDepth() + 1 + (typeof playFrom !== "undefined" && playFrom === "viewer" ? 1 : 0);
     if (b.contains("viewer-mode")) return groupDepth() + 1 + (typeof viewerSrc !== "undefined" && viewerSrc === "editor" ? 1 : 0);
     return 0;
   }
@@ -55,7 +56,8 @@
   function screenBack() {
     const b = document.body.classList;
     const click = (id) => document.getElementById(id).click();
-    if (b.contains("viewer-mode")) click("viewerBack");
+    if (b.contains("play-mode")) click("playBack");
+    else if (b.contains("viewer-mode")) click("viewerBack");
     else if (b.contains("editor-mode")) click("backHome");
     else if (b.contains("group-mode")) click("groupBack");
   }

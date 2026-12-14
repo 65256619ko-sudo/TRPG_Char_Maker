@@ -156,7 +156,10 @@ function makeCharacterCard(c, opts) {
   more.setAttribute("aria-haspopup", "menu");
   more.onclick = () => openCardMenu(more, c, opts.removeFrom);
   sub.append(...[mk("del"), rm, der, mk("dup"), mk("share"), mk("growth"), more].filter(Boolean));
-  mainRow.append(vwb, edit);
+  const playb = mk("play");
+  playb.classList.add("pc-play");
+  playb.title = "プレイ中に使う画面（ダイス・HP/MP/SANの増減・ログ）";
+  mainRow.append(playb, vwb, edit);
   actions.append(sub, mainRow);
   card.dataset.cid = c.id;
   card.dataset.rmfrom = opts.removeFrom || "";
