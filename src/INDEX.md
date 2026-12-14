@@ -18,7 +18,7 @@
 - `css/14-multi-damage.css`（61行）: 【1つの技能にダメージ式を複数つける】
 - `css/15-share-hub.css`（41行）: 【共有・出力／反映・読み込み の入口ダイアログ】
 - `css/16-abilities.css`（32行）: 【自作の術・能力】
-- `css/17-play.css`（604行）: 【プレイ画面（ダイス・増減・ログ・表）】
+- `css/17-play.css`（622行）: 【プレイ画面：上＝名前・HP MP SAN・最新の】
 
 ## JS
 
@@ -54,5 +54,5 @@
 - `js/30-history-back.js`（79行）: 【戻る操作（スマホの戻るボタン・ブラウザの戻る）へ】
 - `js/31-edit-undo.js`（178行）: 【編集の取り消し・やり直し（変更ごとの状態を、でき】
 - `js/32-abilities.js`（498行）: 【自作の術・能力：ルールを先に決めておき、n を入】
-- `js/33-dice-engine.js`（669行）: 
-- `js/34-play.js`（1005行）: 【プレイ画面（ホームのカード／閲覧画面から入る）：】 plGet plPut plSet plSetSave plEl plBtn plId
+- `js/33-dice-engine.js`（682行）: 
+- `js/34-play.js`（1095行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId

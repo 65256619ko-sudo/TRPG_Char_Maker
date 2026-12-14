@@ -22,7 +22,9 @@ const DiceEngine = (function () {
   const IDENT_RE = /^[A-Za-z_぀-ヿ㐀-鿿々]+/;
   const CMP_RE = /^(<=|>=|==|!=|<>|<|>|=)/;
   function normalize(s) {
-    return String(s == null ? "" : s).normalize("NFKC");
+    return String(s == null ? "" : s)
+      .normalize("NFKC")
+      .replace(/[\u2212\u2010\u2011\u2012\u2013]/g, "-");
   }
   function findKey(ctx, name) {
     const low = String(name).toLowerCase();
@@ -421,6 +423,17 @@ const DiceEngine = (function () {
       case "num":
         return { v: n.v, s: n.v.toString() };
       case "var": {
+        const key = findKey(st.ctx, n.name);
+        const raw = key === undefined ? undefined : st.ctx[key];
+        if (typeof raw === "string" && !/^\s*-?\d+\s*$/.test(raw)) {
+          // 値が式（例：DB＝1D4）のときは、その式を振る
+          st.depth = (st.depth || 0) + 1;
+          if (st.depth > 4) throw err("「" + n.name + "」の式が入れ子になりすぎです");
+          const sub = parseExpr(normalize(raw), st.ctx);
+          const r = await ev(sub, st);
+          st.depth--;
+          return { v: r.v, s: n.name + "(" + r.s + ")" };
+        }
         const v = lookup(n.name, st.ctx);
         return { v, s: v.toString() };
       }
