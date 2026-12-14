@@ -620,3 +620,110 @@ body.play-mode #playDock {
 .pc-play {
   font-weight: 700;
 }
+
+/* 追加：折りたたみ・シナリオ・予測変換 */
+.pl-toprow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.pl-toprow .pl-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.pl-sc {
+  margin: 0;
+  min-height: 32px;
+  min-width: 0;
+  max-width: 48%;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #1f2c42;
+  border: 1px solid #3b5176;
+  color: #cddcf3;
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-fold {
+  margin: 0;
+  min-height: 32px;
+  min-width: 36px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid #3b5176;
+  border-radius: 8px;
+  color: #9fb3c8;
+}
+.pl-tiles {
+  display: flex;
+  flex-wrap: wrap;
+}
+.pl-tile {
+  flex: 1 1 28%;
+}
+.pl-det > summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: #9fb3c8;
+  padding: 4px 0;
+}
+.pl-det[open] > summary {
+  color: #c9d8ee;
+}
+.pl-grp {
+  border: 1px solid #2b3a52;
+  border-radius: 12px;
+  padding: 4px 8px;
+  background: #121b29;
+}
+.pl-grp > summary {
+  cursor: pointer;
+  padding: 6px 2px;
+}
+.pl-grp > .pl-li {
+  margin: 6px 0;
+}
+.pl-filt {
+  margin: 2px 4px;
+  color: #ffd27a;
+}
+#plSug {
+  display: flex;
+  gap: 6px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 4px 10px 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+#plSug.hidden {
+  display: none;
+}
+.pl-sug {
+  margin: 0;
+  flex: 0 0 auto;
+  min-height: 38px;
+  min-width: 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: #22304a;
+  border: 1px solid #4a63906b;
+  color: #eaf1ff;
+  font-size: 0.92rem;
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.pl-sug.first {
+  border-color: #8fb4ff;
+  background: #2b3f66;
+}
+.pl-sug small {
+  color: #9fb3c8;
+  font-size: 0.7rem;
+}

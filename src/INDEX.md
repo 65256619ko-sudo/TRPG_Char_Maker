@@ -18,7 +18,7 @@
 - `css/14-multi-damage.css`（61行）: 【1つの技能にダメージ式を複数つける】
 - `css/15-share-hub.css`（41行）: 【共有・出力／反映・読み込み の入口ダイアログ】
 - `css/16-abilities.css`（32行）: 【自作の術・能力】
-- `css/17-play.css`（622行）: 【プレイ画面：上＝名前・HP MP SAN・最新の】
+- `css/17-play.css`（729行）: 【プレイ画面：上＝名前・HP MP SAN・最新の】
 
 ## JS
 
@@ -40,7 +40,7 @@
 - `js/16-group-select-batch.js`（447行）: refreshCharacterGroupSelect createGroupFromCharacterSelect confirmCreateCharacterGroup refreshBatchSelect batchMsg closeBatchDialog substDiceNames liveStatCtx
 - `js/17-images-share.js`（498行）: setImgUrl uploadOneImage ensureImagesUploaded configureImageUpload 【v99：共有リンク。キャラクターを圧縮して、リン】 b64urlEncode b64urlDecode streamBytes
 - `js/18-growth-record.js`（737行）: rollDetailed 【v92：成長記録（通ったシナリオ・技能の成長・獲】
-- `js/19-error-jump-backup-hints.js`（483行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings detectHomeFile restoreBackupObject importAsNewCharacter
+- `js/19-error-jump-backup-hints.js`（484行）: 【エラー文の「技能「鍵開け」の…」から、該当する入】 findErrorTarget jumpToErrorTarget collectBackupSettings restoreBackupSettings detectHomeFile restoreBackupObject importAsNewCharacter
 - `js/20-guide-radial-settings.js`（477行）: closeGuideBar runGuide 【円形メニューの設定】 rsPersist rsSlotOf rsRender rsAssign openRadialSettings
 - `js/21-notifications-secret-memo.js`（432行）: applySkillSet 【v69：ロックメモ（パスワードで暗号化：PBKD】 secretDerive secretEncryptNow secretQueue askPassword restoreSecret renderSecret
 - `js/22-portraits.js`（475行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
@@ -55,4 +55,4 @@
 - `js/31-edit-undo.js`（178行）: 【編集の取り消し・やり直し（変更ごとの状態を、でき】
 - `js/32-abilities.js`（498行）: 【自作の術・能力：ルールを先に決めておき、n を入】
 - `js/33-dice-engine.js`（682行）: 
-- `js/34-play.js`（1095行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId
+- `js/34-play.js`（1653行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId
