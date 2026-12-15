@@ -54,5 +54,5 @@
 - `js/30-history-back.js`（79行）: 【戻る操作（スマホの戻るボタン・ブラウザの戻る）へ】
 - `js/31-edit-undo.js`（178行）: 【編集の取り消し・やり直し（変更ごとの状態を、でき】
 - `js/32-abilities.js`（498行）: 【自作の術・能力：ルールを先に決めておき、n を入】
-- `js/33-dice-engine.js`（686行）: 
+- `js/33-dice-engine.js`（693行）: 
 - `js/34-play.js`（1878行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId

@@ -232,8 +232,8 @@ function plBases(k) {
   return o;
 }
 function plFind(map, name) {
-  const low = String(name).toLowerCase();
-  return Object.keys(map).find((x) => x.toLowerCase() === low);
+  const nk = plNorm(name).replace(/\s+/g, "");
+  return Object.keys(map).find((x) => plNorm(x).replace(/\s+/g, "") === nk);
 }
 function plMax(k, n) {
   return n === "HP" || n === "MP" ? plBases(k)[n] : null;
@@ -701,7 +701,7 @@ async function plRoll(cmd, label) {
     let grown = null;
     const gm = cmd.match(/^\s*(?:CCB|CC)\s*(?:<=|<|=)?\s*\{([^{}]+)\}/i);
     if (gm && res.rows.length === 1 && r0.judge && r0.judge.ok && k) {
-      const sk = k.skills.find((s) => s.val != null && s.name.toLowerCase() === gm[1].trim().toLowerCase());
+      const sk = k.skills.find((s) => s.val != null && plNorm(s.name) === plNorm(gm[1].trim()));
       const g = plSc(c).grow;
       if (sk && !g.includes(sk.name)) {
         g.push(sk.name);
@@ -856,8 +856,8 @@ function plTables() {
 }
 async function plCmdTable(c, k, name) {
   const tbls = plTables();
-  const low = name.toLowerCase();
-  const t = tbls.find((x) => String(x.name).toLowerCase() === low) || tbls.find((x) => String(x.name).toLowerCase().includes(low));
+  const low = plNorm(name);
+  const t = tbls.find((x) => plNorm(x.name) === low) || tbls.find((x) => plNorm(x.name).includes(low));
   if (!t) {
     const ex = Error("「" + name + "」という表がありません。表タブで登録できます");
     ex.unknownTable = name;

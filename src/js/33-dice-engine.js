@@ -26,9 +26,16 @@ const DiceEngine = (function () {
       .normalize("NFKC")
       .replace(/[\u2212\u2010\u2011\u2012\u2013]/g, "-");
   }
+  // 名前の比べ方：全角・半角、大文字・小文字、空白の違いは同じとみなす（「こぶし（パンチ）」と「こぶし(パンチ)」など）
+  function nameKey(s) {
+    return normalize(s).toLowerCase().replace(/\s+/g, "");
+  }
   function findKey(ctx, name) {
     const low = String(name).toLowerCase();
-    return Object.keys(ctx).find((k) => k.toLowerCase() === low);
+    const exact = Object.keys(ctx).find((k) => k.toLowerCase() === low);
+    if (exact !== undefined) return exact;
+    const nk = nameKey(name);
+    return Object.keys(ctx).find((k) => nameKey(k) === nk);
   }
   function tokenize(src, ctx) {
     const toks = [];
