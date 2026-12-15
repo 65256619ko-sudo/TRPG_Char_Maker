@@ -841,3 +841,162 @@ body.play-mode #playDock {
 .pl-toprow:has(.pl-sum) .pl-name {
   flex: 0 1 auto;
 }
+
+/* ===== すっきり版：最新の結果は固定せず、ログの一番下に1行で出す ===== */
+#playTop {
+  position: static;
+  margin: 0 0 6px;
+  padding: 0;
+  background: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+}
+.pl-toprow {
+  margin-bottom: 3px;
+}
+.pl-toprow .pl-name {
+  font-size: 0.9rem;
+}
+.pl-sc {
+  min-height: 28px;
+  font-size: 0.74rem;
+  padding: 0 10px;
+}
+.pl-fold {
+  min-height: 28px;
+  min-width: 70px;
+  font-size: 0.74rem;
+}
+.pl-tiles {
+  gap: 5px;
+}
+.pl-tile {
+  padding: 1px 4px;
+  border-radius: 9px;
+}
+.pl-tv {
+  font-size: 1.08rem;
+  line-height: 1.25;
+}
+.pl-res {
+  margin: 8px 0 0;
+  padding: 3px 10px;
+  min-height: 42px;
+  max-height: none;
+  border-width: 1.5px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  scroll-margin-bottom: calc(var(--dock-h, 190px) + 16px);
+}
+.pl-res.empty {
+  min-height: 32px;
+}
+.pl-res > .pl-res-l {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #dbe6f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-res.empty > .pl-res-l {
+  color: #8296ad;
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+.pl-res > .pl-big {
+  font-size: 1.7rem;
+  line-height: 1.1;
+  min-width: 0;
+  max-width: 50%;
+}
+.pl-res > .pl-badge {
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+.pl-res > .pl-cp {
+  margin: 0;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid #3b5176;
+  color: #9fb3c8;
+  font-size: 0.95rem;
+}
+.pl-res-t {
+  flex: 0 0 100%;
+  font-size: 0.8rem;
+  color: #aebcd0;
+  white-space: pre-wrap;
+  word-break: break-all;
+  padding-bottom: 3px;
+}
+.pl-res.run {
+  flex-wrap: nowrap;
+}
+#playLog {
+  gap: 4px;
+}
+.pl-li {
+  padding: 4px 9px;
+  border-radius: 10px;
+  border-left-width: 3px;
+}
+.pl-lw {
+  font-size: 0.8rem;
+}
+.pl-la {
+  gap: 4px;
+}
+.pl-la .pl-mini {
+  min-height: 28px;
+  font-size: 0.72rem;
+  padding: 0 8px;
+}
+#playPalHead {
+  min-height: 34px;
+  padding: 2px 8px;
+}
+.pl-fold:not(.open),
+.pl-tg {
+  min-height: 28px;
+}
+/* 下の帯も細く */
+.pl-chip {
+  min-height: 34px;
+  padding: 2px 11px;
+  font-size: 0.84rem;
+}
+.pl-chip.sm {
+  min-height: 30px;
+  font-size: 0.78rem;
+  padding: 1px 9px;
+}
+#playPalBody {
+  max-height: min(27vh, 210px);
+  padding: 2px 10px 4px;
+}
+.pl-det > summary,
+.pl-grp > summary,
+.pl-card > summary {
+  min-height: 32px;
+  font-size: 0.82rem;
+}
+#plCmd {
+  min-height: 42px;
+}
+#playBar button {
+  min-height: 38px;
+}
+#playBar {
+  padding: 2px 10px 6px;
+}
+.pl-sug {
+  min-height: 34px;
+  font-size: 0.86rem;
+}

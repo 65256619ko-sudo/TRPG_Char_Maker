@@ -467,30 +467,38 @@ function plStrip(o) {
   box.className = "pl-res" + (o.cls ? " " + o.cls : "");
   box.innerHTML = "";
   void box.offsetWidth;
+  // 大きく出すのは最低限：名前（技能名・式）／結果の値／判定。くわしくはログに残る
+  const showText = o.text && (/\b(err|tbl|empty)\b/.test(o.cls || "") || o.warn);
+  box.append(plEl("div", "pl-res-l", o.label || ""));
   if (o.big != null) box.append(plEl("div", "pl-big", o.big));
-  const info = plEl("div", "pl-info");
-  if (o.label) info.append(plEl("div", "pl-res-l", o.label));
-  if (o.badge) info.append(plEl("span", "pl-badge", o.badge));
-  if (o.flash) info.append(plEl("div", "pl-flash", o.flash));
-  if (o.note) info.append(plEl("div", "pl-approx", o.note));
-  if (o.text) {
+  if (o.badge) box.append(plEl("span", "pl-badge", o.badge));
+  if (o.copy) box.append(plBtn("⧉", "pl-cp", () => plCopy(o.copy, "コピーしました（ココフォリアに貼れます）")));
+  if (showText) {
     let t = o.text;
-    if (t.length > 700) t = t.slice(0, 700) + "…（全" + t.length + "文字。コピーで全文）";
-    info.append(plEl("pre", "pl-pre", t));
+    if (t.length > 400) t = t.slice(0, 400) + "…";
+    box.append(plEl("div", "pl-res-t", t));
   }
-  box.append(info);
-  if (o.copy) box.append(plBtn("コピー", "pl-chip pl-cp", () => plCopy(o.copy, "コピーしました（ココフォリアに貼れます）")));
+  if (box.querySelector(".pl-cp")) box.querySelector(".pl-cp").setAttribute("aria-label", "コピー");
+}
+// 判定の式から、見出しに出す短い名前を作る（CCB<={目星}-10 → 目星 −10）
+function plShortLabel(cmd) {
+  const s = String(cmd || "").trim();
+  let m = s.match(/^(?:CCB|CC)\s*(?:<=|<|=)?\s*\{([^{}]+)\}\s*([+\-][0-9]+)?\s*$/i);
+  if (m) return m[1] + (m[2] ? " " + m[2].replace("-", "−") : "");
+  m = s.match(/^(?:CCB|CC)\s*(?:<=|<|=)?\s*\{([^{}]+)\}\s*\*\s*(\d+)\s*$/i);
+  if (m) return m[1] + "×" + m[2];
+  return s.length > 28 ? s.slice(0, 28) + "…" : s;
 }
 function plStripFromLog(c) {
   const p = plData(c);
   for (let i = p.log.length - 1; i >= 0; i--) {
     const e = p.log[i];
     if (e.k === "stat") {
-      plStrip({ cls: "stat", label: e.n, big: String(e.to), badge: (e.d >= 0 ? "＋" : "−") + Math.abs(e.d), text: e.why || "", copy: plStatCopyText(e.n, e.d) });
+      plStrip({ cls: "stat", label: e.n, big: String(e.to), badge: (e.d >= 0 ? "＋" : "−") + Math.abs(e.d), copy: plStatCopyText(e.n, e.d) });
       return;
     }
     if (e.k === "roll" || e.k === "tbl") {
-      plStrip({ cls: e.rank ? (["critical", "extreme", "hard", "success"].includes(e.rank) ? "ok" : "ng") : "", label: e.in, badge: e.rl || "", text: e.text, copy: e.text });
+      plStrip({ cls: e.rank ? (["critical", "extreme", "hard", "success"].includes(e.rank) ? "ok" : "ng") : (e.k === "tbl" ? "tbl" : ""), label: plShortLabel(e.in), badge: e.rl || "", text: e.k === "tbl" ? e.text : "", copy: e.text });
       return;
     }
   }
@@ -518,8 +526,7 @@ function plProgress(ac) {
 function plShowResult(res, label) {
   const r0 = res.rows[0];
   const single = res.rows.length === 1;
-  const o = { label, text: res.bcdice, copy: (label && !/^[0-9A-Za-z{(#<=+\-*/^ ]+$/.test(label) ? label + "\n" : "") + res.bcdice };
-  if (res.approx) o.note = "近似で振りました（個数が多いため）";
+  const o = { label: plShortLabel(label), text: res.bcdice, copy: (label && !/^[0-9A-Za-z{(#<=+\-*/^ ]+$/.test(label) ? label + "\n" : "") + res.bcdice };
   if (single && r0.judge) {
     const j = r0.judge;
     o.cls = (j.ok ? "ok" : "ng") + (j.rank === "critical" || j.rank === "extreme" ? " fx-crit" : "") + (j.rank === "fumble" ? " fx-fumble" : "");
@@ -527,8 +534,6 @@ function plShowResult(res, label) {
     if (j.flash === "hundred") o.cls += " fx-hundred";
     o.big = r0.roll != null ? String(r0.roll) : DiceEngine.fmtBig(r0.total, 18);
     o.badge = j.label;
-    if (j.flash === "one") o.flash = "★ 1 ★ 最高の出目！";
-    if (j.flash === "hundred") o.flash = "✖ 100 ✖ 最悪の出目…";
     if (j.flash) {
       try {
         if (navigator.vibrate) navigator.vibrate(j.flash === "one" ? [40, 40, 80] : [160]);
@@ -539,8 +544,9 @@ function plShowResult(res, label) {
   } else if (res.summary) {
     const s = res.summary;
     o.big = DiceEngine.fmtBig(s.sum, 18);
-    o.badge = "合計　最大 " + DiceEngine.fmtBig(s.max, 10) + " / 最小 " + DiceEngine.fmtBig(s.min, 10) + (s.ok != null ? " / 成功 " + s.ok + "回" : "");
+    o.badge = "合計" + (s.ok != null ? "・成功" + s.ok + "回" : "");
   }
+  if (res.approx) o.badge = (o.badge ? o.badge + "・" : "") + "近似";
   return o;
 }
 
@@ -594,7 +600,6 @@ async function plRoll(cmd, label) {
         grown = sk.name;
       }
     }
-    if (grown) o.note = (o.note ? o.note + " / " : "") + "成長の候補に「" + grown + "」を追加";
     plStrip(o);
     plPush(c, {
       k: "roll",
@@ -665,10 +670,9 @@ async function plCmdStat(c, k, t) {
   const r = plApply(c, k, n, d, [m[4].trim(), a.note].filter(Boolean).join(" "));
   plStrip({
     cls: "stat",
-    label: n + " " + r.from + " → " + r.to,
+    label: n,
     big: String(r.to),
     badge: (d >= 0 ? "＋" : "−") + Math.abs(d),
-    text: [m[4].trim(), a.note].filter(Boolean).join("　"),
     copy: plStatCopyText(n, d),
   });
   plScrollEnd();
@@ -686,7 +690,7 @@ function plUndoStat() {
     p.log.splice(i, 1);
     plSave();
     plRender();
-    plStrip({ cls: "stat", label: e.n + " を戻しました", big: String(e.from), badge: "取り消し" });
+    plStrip({ cls: "stat", label: e.n, big: String(e.from), badge: "取り消し" });
     return;
   }
   plStrip({ cls: "err", label: "取り消せる増減がありません" });
@@ -714,11 +718,11 @@ async function plCmdSan(c, k, rest) {
   if (r.to <= 0) msgs.push("SANが0以下です");
   plStrip({
     cls: (ok ? "ok" : "ng") + (row.judge.flash === "one" ? " fx-one" : row.judge.flash === "hundred" ? " fx-hundred" : ""),
-    label: "SANチェック（SAN " + cur + "）" + m[1] + "/" + m[2],
+    label: "SANチェック",
     big: String(row.roll),
-    badge: row.judge.label + "　SAN " + r.from + "→" + r.to + "（−" + amount + "）",
-    flash: row.judge.flash === "one" ? "★ 1 ★" : row.judge.flash === "hundred" ? "✖ 100 ✖" : "",
+    badge: row.judge.label + "　SAN " + r.from + "→" + r.to,
     text: msgs.join("\n"),
+    warn: msgs.length > 0,
   });
   plScrollEnd();
   renderPlayHead(c, k);
@@ -743,7 +747,7 @@ async function plCmdTable(c, k, name) {
   const idx = Math.floor(Math.random() * t.rows.length);
   const txt = await plTableText(t.rows[idx], plCtx(c, k));
   const head = "［" + (idx + 1) + "/" + t.rows.length + "］ " + txt;
-  plStrip({ cls: "tbl", label: "表：" + t.name, badge: idx + 1 + "/" + t.rows.length, text: txt, copy: t.name + " " + head });
+  plStrip({ cls: "tbl", label: t.name, badge: idx + 1 + "/" + t.rows.length, text: txt, copy: t.name + " " + head });
   plPush(c, { k: "tbl", in: "表：" + t.name, text: head });
   plScrollEnd();
 }
