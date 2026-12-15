@@ -6,7 +6,10 @@ async function copyCharacterJSON(c) {
     oldGroupIds = [...currentGroupIds],
     oldLabel = document.getElementById("editingLabel").textContent;
   try {
+    const ans = await askSkillStatus(c.form && c.form.skillStatusMode);
+    if (ans === null) return;
     restoreForm(c.form || {});
+    setSkillStatusMode(ans);
     document.getElementById("preserveFormulas").checked = !!(c.form && c.form.preserveFormulas);
     const customPalette = paletteOutput.value;
     const data = makeData({

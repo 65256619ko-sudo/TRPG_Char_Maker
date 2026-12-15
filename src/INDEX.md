@@ -13,12 +13,12 @@
 - `css/09-compact-ui.css`（512行）: 【画面のコンパクト化：余白・文字・ボタンを詰めて、】 【編集画面のタブと、右下のクイックメニュー】 【パソコン用：右クリックで出る円形（放射状）メニュ】
 - `css/10-colors-images.css`（511行）: 【色の差をはっきりさせる・画像を大きく】 【チェック項目は、押せるボタン（ON＝緑、OFF＝】 【ヒントは「？ヒント」ボタンで開く】 【全体を、はっきりした色に。タブごとに色分け】 【密度：余白を詰める】 【やりたいこと一覧・案内】
 - `css/11-radial-menu.css`（260行）: 
-- `css/12-card-output.css`（111行）: 【ホームのカードの「⋯」メニューと、かんたん出力ダ】
+- `css/12-card-output.css`（148行）: 【ホームのカードの「⋯」メニューと、かんたん出力ダ】
 - `css/13-viewer-modes.css`（131行）: 【閲覧モード：シンプル／くわしく、確認印、戦闘欄、】
 - `css/14-multi-damage.css`（61行）: 【1つの技能にダメージ式を複数つける】
 - `css/15-share-hub.css`（41行）: 【共有・出力／反映・読み込み の入口ダイアログ】
 - `css/16-abilities.css`（32行）: 【自作の術・能力】
-- `css/17-play.css`（729行）: 【プレイ画面：上＝名前・HP MP SAN・最新の】
+- `css/17-play.css`（843行）: 【プレイ画面：上＝名前・HP MP SAN・最新の】
 
 ## JS
 
@@ -32,11 +32,11 @@
 - `js/08-skill-autocomplete-lists.js`（511行）: 【技能名・判定名の予測入力：基本技能カタログから候】 findRowByName removeBlankSkillRows dodgeSkillRow applyDodgeSkill applyDodge applyPresetItem applyPresetItems
 - `js/09-profile-lists-memo.js`（439行）: readProfile writeProfile 【v67：装備品・呪文・魔導書の追加リスト（メモに】 addListRow readLists writeLists secretMemoBlock listMemoBlocks
 - `js/10-derived-status-db.js`（465行）: updateDerivedPreviews calculateDB dbLabelParts replaceDBWithLabels restoreDBLabels currentDBNeg pushDBStatuses literalizeNames
-- `js/11-make-data-json.js`（438行）: makeData prepareGeneratedName collectSkillReferenceIssues closeSkillFix openSkillFixDialog applySkillFix offerSkillFix generateJSON
+- `js/11-make-data-json.js`（441行）: makeData prepareGeneratedName collectSkillReferenceIssues closeSkillFix openSkillFixDialog applySkillFix offerSkillFix generateJSON
 - `js/12-import-palette-autoupdate.js`（431行）: importCharacterJSON generatePaletteAfterFix 【自動更新（ライブプレビュー）：フォームを編集する】 setAutoStatus updateAutoButton formHasDice runAutoUpdate scheduleAutoUpdate
 - `js/13-storage-lz.js`（443行）: 【キャラクター保存・ホーム・グループ管理】 characterGroupIds uid 【保存の圧縮（LZW：バイト列→1文字1コード、辞】 lzEncode lzDecode packStore unpackStore
 - `js/14-home-groups-filter.js`（463行）: askDialog 【ホームの整理：グループ絞り込み・並び順・まとめて】 sortCharacters setCharacterGroups renderFilterChips visibleHomeCharacters batchGroupItems updateBulkBar
-- `js/15-home-cards-batch.js`（462行）: copyCharacterJSON makeHomeTutorial homeStatsOn makeHomeStats makeCharacterCard setBatchImage renderBatchImage makeBatchRow
+- `js/15-home-cards-batch.js`（465行）: copyCharacterJSON makeHomeTutorial homeStatsOn makeHomeStats makeCharacterCard setBatchImage renderBatchImage makeBatchRow
 - `js/16-group-select-batch.js`（447行）: refreshCharacterGroupSelect createGroupFromCharacterSelect confirmCreateCharacterGroup refreshBatchSelect batchMsg closeBatchDialog substDiceNames liveStatCtx
 - `js/17-images-share.js`（498行）: setImgUrl uploadOneImage ensureImagesUploaded configureImageUpload 【v99：共有リンク。キャラクターを圧縮して、リン】 b64urlEncode b64urlDecode streamBytes
 - `js/18-growth-record.js`（737行）: rollDetailed 【v92：成長記録（通ったシナリオ・技能の成長・獲】
@@ -46,7 +46,7 @@
 - `js/22-portraits.js`（475行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
 - `js/23-viewer.js`（601行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
 - `js/24-viewer-nav-presets.js`（543行）: viewerBarMode showViewer showViewerFromEditor returnToEditorFromViewer 【v85：他ツールから来たキャラの標準ダメージ／い】 presetDamageFor applyDefaultDamage iaLooksLike
-- `js/25-card-output.js`（419行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
+- `js/25-card-output.js`（498行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
 - `js/26-viewer-modes.js`（421行）: 【閲覧モードの改善：シンプル／くわしく、確認印、戦】 vwGetMode vwSetMode vwIsOriginal vwSkillTouched vwLim vwModeBar vwChecks
 - `js/27-multi-damage.js`（104行）: 【1つの技能に、ダメージ式を複数つける】 rowDamageExtras rowDamageMoreData rowDamageList rowHasDamage rowDamageTexts addDamageExtra setRowDamageMore
 - `js/28-share-hub.js`（303行）: 【「共有・出力」と「反映・読み込み」：ばらばらだっ】 crc32 pngChunks pngEmbed pngExtractShare isImageFile openCharacterFromImage vwShareCode
@@ -55,4 +55,4 @@
 - `js/31-edit-undo.js`（178行）: 【編集の取り消し・やり直し（変更ごとの状態を、でき】
 - `js/32-abilities.js`（498行）: 【自作の術・能力：ルールを先に決めておき、n を入】
 - `js/33-dice-engine.js`（682行）: 
-- `js/34-play.js`（1653行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId
+- `js/34-play.js`（1705行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId

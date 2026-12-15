@@ -392,7 +392,10 @@ function generateJSON() {
   }
 }
 document.getElementById("generate").type = "button";
-document.getElementById("generate").onclick = () => {
+document.getElementById("generate").onclick = async () => {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (generateJSON()) {
     if (outBoxHidden("json")) toast("生成しました。「表示」で中身を確認、「コピー」でコピーできます");
     else output.scrollIntoView({ behavior: "smooth", block: "center" });

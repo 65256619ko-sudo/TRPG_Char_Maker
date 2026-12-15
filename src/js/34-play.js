@@ -373,8 +373,12 @@ function renderPlayHead(c, k) {
   });
   sc.title = "シナリオを切り替える（ログのタブ）";
   top.append(sc);
+  if (S.headClosed) {
+    const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
+    top.insertBefore(plEl("span", "pl-sum", sm), sc);
+  }
   top.append(
-    plBtn(S.headClosed ? "▴" : "▾", "pl-fold", () => {
+    plBtn(S.headClosed ? "▶ 開く" : "▼ 閉じる", "pl-fold" + (S.headClosed ? "" : " open"), () => {
       plSetSave({ headClosed: !S.headClosed });
       renderPlayHead(c, k);
     }),
@@ -798,6 +802,26 @@ function plLogMatch(e) {
 function plLogScope(p) {
   return playScAll ? p.log : p.log.filter((e) => plEntrySc(e, p) === p.scId);
 }
+// ログの行から、お気に入りに入れる式を作る（SANチェックは対象外）
+function plFavText(e) {
+  if (e.k === "stat") return ":" + e.n + (e.d >= 0 ? "+" : "-") + Math.abs(e.d);
+  if (e.k === "tbl") return String(e.in || "").replace(/^表：/, "表 ");
+  if (e.k === "roll" && e.in && !/^SANチェック/.test(e.in)) return e.in;
+  return "";
+}
+function plFavToggle(t) {
+  const f = plGet(PL_FAV, []) || [];
+  const i = f.indexOf(t);
+  if (i >= 0) {
+    f.splice(i, 1);
+    toast("お気に入りから外しました");
+  } else {
+    f.push(t);
+    toast("お気に入りに入れました：" + t);
+  }
+  plPut(PL_FAV, f.slice(-40));
+  return true;
+}
 function plLogItem(e) {
   const r = plEl("div", "pl-li " + e.k + (e.k === "roll" && e.rank ? " rk-" + e.rank : ""));
   const top = plEl("div", "pl-lh");
@@ -819,6 +843,17 @@ function plLogItem(e) {
   if (e.grow) r.append(plEl("div", "pl-lg", "成長の候補：" + e.grow));
   const acts = plEl("div", "pl-la");
   if (re && !/^SANチェック/.test(re) && !/^表：/.test(re)) acts.append(plBtn("↺ もう一度", "pl-mini", () => plTap(re)));
+  const fav = plFavText(e);
+  if (fav) {
+    const on = (plGet(PL_FAV, []) || []).includes(fav);
+    const b = plBtn(on ? "★ お気に入り済み" : "☆ お気に入り", "pl-mini" + (on ? " on" : ""), () => {
+      if (plFavToggle(fav)) {
+        renderPlayLog(plRec());
+        if (playTab === "dice" || playTab === "stat") renderPlayPal(plRec(), plCalc(plRec()));
+      }
+    });
+    acts.append(b);
+  }
   acts.append(plBtn("コピー", "pl-mini", () => plCopy(copy, "コピーしました")));
   r.append(acts);
   return r;
@@ -1110,16 +1145,25 @@ function renderPlayPal(c, k) {
   const head = plId("playPalHead"),
     body = plId("playPalBody");
   head.innerHTML = "";
-  head.append(plEl("span", "pl-pt", PL_TITLES[playTab]));
+  head.classList.toggle("closed", S.palClosed);
+  head.onclick = (e) => {
+    if (e.target.closest("button")) return;
+    plSetSave({ palClosed: !S.palClosed });
+    renderPlayPal(c, k);
+  };
+  head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab]));
   if (playTab === "dice")
     head.append(
-      plBtn("⚙", "pl-mini", () => {
-        playPanel = playPanel === "set" ? "main" : "set";
+      plBtn("⚙ 設定", "pl-mini", () => {
+        // 閉じていたら、開いて設定を出す。設定が出ているときに押したら、元に戻す
+        const wasClosed = plSet().palClosed;
+        playPanel = !wasClosed && playPanel === "set" ? "main" : "set";
+        if (wasClosed) plSetSave({ palClosed: false });
         renderPlayPal(c, k);
       }),
     );
   head.append(
-    plBtn(S.palClosed ? "▴ 開く" : "▾ 閉じる", "pl-mini", () => {
+    plBtn(S.palClosed ? "▶ 開く" : "▼ 閉じる", "pl-mini pl-tg" + (S.palClosed ? "" : " open"), () => {
       plSetSave({ palClosed: !S.palClosed });
       renderPlayPal(c, k);
     }),
@@ -1353,6 +1397,14 @@ function plPalStat(body, c, k) {
     plChip("値を決める", ":" + playSel + "=", "", (":" + playSel + "=").length),
   );
   body.append(t);
+  const fv = (plGet(PL_FAV, []) || []).filter((x) => /^(:|SANC)/i.test(x));
+  const dF = plDet("お気に入り（増減）", "fvs", true);
+  const rF = plEl("div", "pl-chips");
+  fv.forEach((x) => rF.append(plChip(x, x)));
+  rF.append(plBtn("★ 欄の内容を登録", "pl-chip sm", () => plFavAdd()));
+  if (!fv.length) rF.append(plEl("span", "pl-hint", "欄に :HP-3 などを書いて登録。ログの「☆ お気に入り」からも入れられます"));
+  dF.append(rF);
+  body.append(dF);
   const day = p.san.start != null ? p.san.lost : 0;
   body.append(plEl("p", "pl-hint", "書き方：:HP-3 ナイフ　/　:SAN-1d6　/　:幸運=5　（理由は後ろに）　/　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
   const r2 = plEl("div", "pl-row");

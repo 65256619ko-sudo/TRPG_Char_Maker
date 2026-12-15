@@ -203,6 +203,7 @@ function outSyncUi() {
   outEl("outMemo").checked = s.memo;
   outEl("outPreserve").checked = s.preserve;
   outEl("outStatusMode").value = s.status;
+  outEl("outAskStatus").checked = skillStatusAskOn();
   outEl("outStatusHint").textContent = s.status === "pick" ? "どの技能を出すかは、編集画面の出力タブで選べます。" : "";
   ["CCB", "CC"].forEach((m) => {
     const b = outEl("outRoll" + m);
@@ -238,12 +239,89 @@ async function outCopyPalette() {
   const ok = await copyTextInGesture(text);
   toast(ok ? "チャパレをコピーしました" : "コピーできませんでした。「チャパレを表示」から選んでコピーしてください");
 }
+// ===== JSONを出すとき、技能をステータス（ラベル）にするかを聞く =====
+function skillStatusAskOn() {
+  try {
+    return localStorage.getItem("trpg_ask_skillstatus") !== "0";
+  } catch (e) {
+    return true;
+  }
+}
+function skillStatusAskSet(on) {
+  try {
+    localStorage.setItem("trpg_ask_skillstatus", on ? "1" : "0");
+  } catch (e) {}
+}
+// 戻り値：選ばれた方式 "all" / "pick" / "none"。やめたら null。聞かない設定のときは、いまの方式をそのまま返す
+function askSkillStatus(current) {
+  const cur = current === "pick" || current === "none" ? current : "all";
+  if (!skillStatusAskOn()) return Promise.resolve(cur);
+  return new Promise((resolve) => {
+    const dlg = outEl("statusAskDialog"),
+      list = outEl("statusAskList"),
+      never = outEl("statusAskNever");
+    never.checked = false;
+    list.textContent = "";
+    const done = (r) => {
+      dlg.classList.add("hidden");
+      dlg.onclick = null;
+      outEl("statusAskCancel").onclick = null;
+      document.removeEventListener("keydown", onKey, true);
+      if (r && never.checked) skillStatusAskSet(false);
+      resolve(r);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        done(null);
+      }
+    };
+    [
+      ["all", "ステータスにする（全部）", "技能ごとにステータスを作り、チャパレは {技能名} を参照します"],
+      ["none", "ステータスにしない", "チャパレに成功値の数字をそのまま入れます"],
+      ["pick", "選んだ技能だけ", "出力タブで選んだ技能だけステータスにします"],
+    ].forEach(([m, t, d]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = m === cur ? "cur primary" : "";
+      b.append(t + (m === cur ? "（いまの設定）" : ""));
+      const s = document.createElement("small");
+      s.textContent = d;
+      b.append(s);
+      b.onclick = () => done(m);
+      list.append(b);
+    });
+    outEl("statusAskCancel").onclick = () => done(null);
+    dlg.onclick = (e) => {
+      if (e.target === dlg) done(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    dlg.classList.remove("hidden");
+    list.querySelector("button").focus();
+  });
+}
+// 編集中の設定へ反映する（出力画面・出力タブ共通）
+function applySkillStatusMode(m) {
+  if (m === skillStatusMode) return;
+  setSkillStatusMode(m);
+  skills.dispatchEvent(new Event("input", { bubbles: true }));
+  if (typeof outSyncUi === "function" && outCtx) outSyncUi();
+  if (typeof outRefreshPreview === "function" && outCtx) outRefreshPreview();
+}
 async function outCopyJson() {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (!outGenerateJson()) return;
   const ok = await copyTextInGesture(output.value);
   toast(ok ? "ココフォリア駒（JSON）をコピーしました" : "コピーできませんでした。「JSONを表示」から選んでコピーしてください");
 }
-function outDownload() {
+async function outDownload() {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (!outGenerateJson()) return;
   outEl("download").click();
 }
@@ -399,6 +477,7 @@ function updateOutBoxes(refresh) {
     outSyncUi();
     outRefreshPreview();
   });
+  outEl("outAskStatus").addEventListener("change", (e) => skillStatusAskSet(e.target.checked));
   outEl("outCopyPalette").onclick = outCopyPalette;
   outEl("outCopyJson").onclick = outCopyJson;
   outEl("outDownload").onclick = outDownload;

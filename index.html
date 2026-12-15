@@ -5541,6 +5541,43 @@ body.ctx-nosel * {
 .out-box-note {
   margin: 0 0 6px;
 }
+
+#statusAskDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 3500;
+  background: rgba(4, 7, 14, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#statusAskDialog.hidden {
+  display: none !important;
+}
+#statusAskDialog h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+.sa-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sa-list button {
+  text-align: left;
+  min-height: 52px;
+  padding: 8px 12px;
+  line-height: 1.35;
+}
+.sa-list button small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.sa-list button.cur {
+  border-color: #8fb4ff;
+}
 /* ===== 閲覧モード：シンプル／くわしく、確認印、戦闘欄、書き出し ===== */
 .vw-modebar {
   display: flex;
@@ -6535,6 +6572,120 @@ body.play-mode #playDock {
   color: #9fb3c8;
   font-size: 0.7rem;
 }
+
+/* 折りたたみの見た目をそろえる：左の ▼＝開いている／▶＝閉じている、右の語＝押すとすること */
+.pl-det > summary,
+.pl-grp > summary,
+.pl-card > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 2px 10px;
+  margin: 2px 0;
+  border-radius: 10px;
+  background: #1a2538;
+  border: 1px solid #2f405d;
+  color: #cddcf3;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-det > summary::-webkit-details-marker,
+.pl-grp > summary::-webkit-details-marker,
+.pl-card > summary::-webkit-details-marker {
+  display: none;
+}
+.pl-det > summary::before,
+.pl-grp > summary::before,
+.pl-card > summary::before {
+  content: "▶";
+  font-size: 0.7rem;
+  color: #8fb4ff;
+  flex: none;
+}
+.pl-det[open] > summary::before,
+.pl-grp[open] > summary::before,
+.pl-card[open] > summary::before {
+  content: "▼";
+}
+.pl-det > summary::after,
+.pl-grp > summary::after,
+.pl-card > summary::after {
+  content: "開く";
+  margin-left: auto;
+  flex: none;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: #8fa3bf;
+}
+.pl-det[open] > summary::after,
+.pl-grp[open] > summary::after,
+.pl-card[open] > summary::after {
+  content: "閉じる";
+}
+.pl-det[open] > summary {
+  background: #223049;
+}
+.pl-det > summary small,
+.pl-grp > summary small {
+  font-weight: 400;
+  color: #9fb3c8;
+}
+.pl-det > :not(summary) {
+  margin-top: 4px;
+}
+.pl-grp {
+  padding: 4px;
+}
+.pl-grp > .pl-li {
+  margin: 6px 4px;
+}
+#playPalHead {
+  cursor: pointer;
+  padding: 4px 10px;
+  margin: 2px 8px 0;
+  border-radius: 10px;
+  background: #223049;
+  min-height: 40px;
+}
+#playPalHead.closed {
+  background: #1a2538;
+}
+.pl-pt {
+  color: #e2ebfa;
+  font-size: 0.86rem;
+}
+.pl-tg,
+.pl-fold {
+  min-width: 78px;
+  background: #2a3b5c;
+  border: 1px solid #4a6490;
+  color: #e2ebfa;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.pl-fold {
+  min-height: 32px;
+}
+.pl-fold:not(.open) {
+  background: #35507f;
+}
+.pl-sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: #c9d8ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-toprow .pl-sum + .pl-name,
+.pl-toprow:has(.pl-sum) .pl-name {
+  flex: 0 1 auto;
+}
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -6638,9 +6789,16 @@ body.play-mode #playDock {
  <p class="out-who" id="outWho"></p>
  <div class="out-sec"><div class="out-h">判定方式</div><div class="view-seg" role="group" aria-label="判定方式"><button type="button" class="seg" id="outRollCCB" aria-pressed="false">CCB</button><button type="button" class="seg" id="outRollCC" aria-pressed="false">CC</button></div></div>
  <div class="out-sec"><div class="out-h">チャットパレット</div><label class="switch-label"><input type="checkbox" id="outHeads">ラベル見出し行</label><label class="switch-label"><input type="checkbox" id="outMemo">成功時のメモも出力</label></div>
- <div class="out-sec"><div class="out-h">ココフォリア駒（JSON）</div><label class="switch-label"><input type="checkbox" id="outPreserve">計算式をそのまま出す（ダイスを振らない）</label><label for="outStatusMode">技能の成功値をステータスに出す</label><select id="outStatusMode"><option value="all">全部（既定）</option><option value="pick">選んだ技能だけ</option><option value="none">出さない（数値で出力）</option></select><p class="hint" id="outStatusHint"></p></div>
+ <div class="out-sec"><div class="out-h">ココフォリア駒（JSON）</div><label class="switch-label"><input type="checkbox" id="outPreserve">計算式をそのまま出す（ダイスを振らない）</label><label for="outStatusMode">技能の成功値をステータスに出す</label><select id="outStatusMode"><option value="all">全部（既定）</option><option value="pick">選んだ技能だけ</option><option value="none">出さない（数値で出力）</option></select><p class="hint" id="outStatusHint"></p><label class="switch-label"><input type="checkbox" id="outAskStatus">JSONを出すたびに、これを聞く</label></div>
  <div class="out-actions"><button type="button" class="primary" id="outCopyPalette">チャパレをコピー</button><button type="button" class="primary" id="outCopyJson">ココフォリア駒（JSON）をコピー</button><button type="button" id="outDownload">ファイル保存</button></div>
  <div class="out-sec"><div class="out-h">中身を表示</div><div class="view-seg" role="group" aria-label="中身を表示"><button type="button" class="seg" id="outShowPal" aria-pressed="false">チャパレ</button><button type="button" class="seg" id="outShowJson" aria-pressed="false">JSON</button></div><textarea id="outPreview" class="hidden" readonly aria-label="出力の中身"></textarea></div>
+</div></div>
+<div id="statusAskDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="statusAskTitle"><div class="delete-dialog-card">
+ <h2 id="statusAskTitle">技能をステータス（ラベル）にしますか？</h2>
+ <p class="muted">ココフォリアの駒のステータス欄に、技能の成功値を並べるかどうかです。</p>
+ <div class="sa-list" id="statusAskList"></div>
+ <label class="switch-label"><input type="checkbox" id="statusAskNever">次から聞かない（出力の画面で、いつでも戻せます）</label>
+ <div class="actions" style="margin-top:12px"><button type="button" id="statusAskCancel">やめる</button></div>
 </div></div>
 <div id="growthDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="growthTitle"><div class="delete-dialog-card growth-card">
  <div class="growth-top"><button type="button" id="growthClose">← 戻る</button><h2 id="growthTitle"><svg class="ic ic-l" data-ic="growth" viewBox="0 0 24 24" aria-hidden="true"></svg>成長記録</h2></div>
@@ -11775,7 +11933,10 @@ function generateJSON() {
   }
 }
 document.getElementById("generate").type = "button";
-document.getElementById("generate").onclick = () => {
+document.getElementById("generate").onclick = async () => {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (generateJSON()) {
     if (outBoxHidden("json")) toast("生成しました。「表示」で中身を確認、「コピー」でコピーできます");
     else output.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -13164,7 +13325,10 @@ async function copyCharacterJSON(c) {
     oldGroupIds = [...currentGroupIds],
     oldLabel = document.getElementById("editingLabel").textContent;
   try {
+    const ans = await askSkillStatus(c.form && c.form.skillStatusMode);
+    if (ans === null) return;
     restoreForm(c.form || {});
+    setSkillStatusMode(ans);
     document.getElementById("preserveFormulas").checked = !!(c.form && c.form.preserveFormulas);
     const customPalette = paletteOutput.value;
     const data = makeData({
@@ -18517,6 +18681,7 @@ function outSyncUi() {
   outEl("outMemo").checked = s.memo;
   outEl("outPreserve").checked = s.preserve;
   outEl("outStatusMode").value = s.status;
+  outEl("outAskStatus").checked = skillStatusAskOn();
   outEl("outStatusHint").textContent = s.status === "pick" ? "どの技能を出すかは、編集画面の出力タブで選べます。" : "";
   ["CCB", "CC"].forEach((m) => {
     const b = outEl("outRoll" + m);
@@ -18552,12 +18717,89 @@ async function outCopyPalette() {
   const ok = await copyTextInGesture(text);
   toast(ok ? "チャパレをコピーしました" : "コピーできませんでした。「チャパレを表示」から選んでコピーしてください");
 }
+// ===== JSONを出すとき、技能をステータス（ラベル）にするかを聞く =====
+function skillStatusAskOn() {
+  try {
+    return localStorage.getItem("trpg_ask_skillstatus") !== "0";
+  } catch (e) {
+    return true;
+  }
+}
+function skillStatusAskSet(on) {
+  try {
+    localStorage.setItem("trpg_ask_skillstatus", on ? "1" : "0");
+  } catch (e) {}
+}
+// 戻り値：選ばれた方式 "all" / "pick" / "none"。やめたら null。聞かない設定のときは、いまの方式をそのまま返す
+function askSkillStatus(current) {
+  const cur = current === "pick" || current === "none" ? current : "all";
+  if (!skillStatusAskOn()) return Promise.resolve(cur);
+  return new Promise((resolve) => {
+    const dlg = outEl("statusAskDialog"),
+      list = outEl("statusAskList"),
+      never = outEl("statusAskNever");
+    never.checked = false;
+    list.textContent = "";
+    const done = (r) => {
+      dlg.classList.add("hidden");
+      dlg.onclick = null;
+      outEl("statusAskCancel").onclick = null;
+      document.removeEventListener("keydown", onKey, true);
+      if (r && never.checked) skillStatusAskSet(false);
+      resolve(r);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        done(null);
+      }
+    };
+    [
+      ["all", "ステータスにする（全部）", "技能ごとにステータスを作り、チャパレは {技能名} を参照します"],
+      ["none", "ステータスにしない", "チャパレに成功値の数字をそのまま入れます"],
+      ["pick", "選んだ技能だけ", "出力タブで選んだ技能だけステータスにします"],
+    ].forEach(([m, t, d]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = m === cur ? "cur primary" : "";
+      b.append(t + (m === cur ? "（いまの設定）" : ""));
+      const s = document.createElement("small");
+      s.textContent = d;
+      b.append(s);
+      b.onclick = () => done(m);
+      list.append(b);
+    });
+    outEl("statusAskCancel").onclick = () => done(null);
+    dlg.onclick = (e) => {
+      if (e.target === dlg) done(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    dlg.classList.remove("hidden");
+    list.querySelector("button").focus();
+  });
+}
+// 編集中の設定へ反映する（出力画面・出力タブ共通）
+function applySkillStatusMode(m) {
+  if (m === skillStatusMode) return;
+  setSkillStatusMode(m);
+  skills.dispatchEvent(new Event("input", { bubbles: true }));
+  if (typeof outSyncUi === "function" && outCtx) outSyncUi();
+  if (typeof outRefreshPreview === "function" && outCtx) outRefreshPreview();
+}
 async function outCopyJson() {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (!outGenerateJson()) return;
   const ok = await copyTextInGesture(output.value);
   toast(ok ? "ココフォリア駒（JSON）をコピーしました" : "コピーできませんでした。「JSONを表示」から選んでコピーしてください");
 }
-function outDownload() {
+async function outDownload() {
+  const m = await askSkillStatus(skillStatusMode);
+  if (m === null) return;
+  applySkillStatusMode(m);
   if (!outGenerateJson()) return;
   outEl("download").click();
 }
@@ -18713,6 +18955,7 @@ function updateOutBoxes(refresh) {
     outSyncUi();
     outRefreshPreview();
   });
+  outEl("outAskStatus").addEventListener("change", (e) => skillStatusAskSet(e.target.checked));
   outEl("outCopyPalette").onclick = outCopyPalette;
   outEl("outCopyJson").onclick = outCopyJson;
   outEl("outDownload").onclick = outDownload;
@@ -21727,8 +21970,12 @@ function renderPlayHead(c, k) {
   });
   sc.title = "シナリオを切り替える（ログのタブ）";
   top.append(sc);
+  if (S.headClosed) {
+    const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
+    top.insertBefore(plEl("span", "pl-sum", sm), sc);
+  }
   top.append(
-    plBtn(S.headClosed ? "▴" : "▾", "pl-fold", () => {
+    plBtn(S.headClosed ? "▶ 開く" : "▼ 閉じる", "pl-fold" + (S.headClosed ? "" : " open"), () => {
       plSetSave({ headClosed: !S.headClosed });
       renderPlayHead(c, k);
     }),
@@ -22152,6 +22399,26 @@ function plLogMatch(e) {
 function plLogScope(p) {
   return playScAll ? p.log : p.log.filter((e) => plEntrySc(e, p) === p.scId);
 }
+// ログの行から、お気に入りに入れる式を作る（SANチェックは対象外）
+function plFavText(e) {
+  if (e.k === "stat") return ":" + e.n + (e.d >= 0 ? "+" : "-") + Math.abs(e.d);
+  if (e.k === "tbl") return String(e.in || "").replace(/^表：/, "表 ");
+  if (e.k === "roll" && e.in && !/^SANチェック/.test(e.in)) return e.in;
+  return "";
+}
+function plFavToggle(t) {
+  const f = plGet(PL_FAV, []) || [];
+  const i = f.indexOf(t);
+  if (i >= 0) {
+    f.splice(i, 1);
+    toast("お気に入りから外しました");
+  } else {
+    f.push(t);
+    toast("お気に入りに入れました：" + t);
+  }
+  plPut(PL_FAV, f.slice(-40));
+  return true;
+}
 function plLogItem(e) {
   const r = plEl("div", "pl-li " + e.k + (e.k === "roll" && e.rank ? " rk-" + e.rank : ""));
   const top = plEl("div", "pl-lh");
@@ -22173,6 +22440,17 @@ function plLogItem(e) {
   if (e.grow) r.append(plEl("div", "pl-lg", "成長の候補：" + e.grow));
   const acts = plEl("div", "pl-la");
   if (re && !/^SANチェック/.test(re) && !/^表：/.test(re)) acts.append(plBtn("↺ もう一度", "pl-mini", () => plTap(re)));
+  const fav = plFavText(e);
+  if (fav) {
+    const on = (plGet(PL_FAV, []) || []).includes(fav);
+    const b = plBtn(on ? "★ お気に入り済み" : "☆ お気に入り", "pl-mini" + (on ? " on" : ""), () => {
+      if (plFavToggle(fav)) {
+        renderPlayLog(plRec());
+        if (playTab === "dice" || playTab === "stat") renderPlayPal(plRec(), plCalc(plRec()));
+      }
+    });
+    acts.append(b);
+  }
   acts.append(plBtn("コピー", "pl-mini", () => plCopy(copy, "コピーしました")));
   r.append(acts);
   return r;
@@ -22464,16 +22742,25 @@ function renderPlayPal(c, k) {
   const head = plId("playPalHead"),
     body = plId("playPalBody");
   head.innerHTML = "";
-  head.append(plEl("span", "pl-pt", PL_TITLES[playTab]));
+  head.classList.toggle("closed", S.palClosed);
+  head.onclick = (e) => {
+    if (e.target.closest("button")) return;
+    plSetSave({ palClosed: !S.palClosed });
+    renderPlayPal(c, k);
+  };
+  head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab]));
   if (playTab === "dice")
     head.append(
-      plBtn("⚙", "pl-mini", () => {
-        playPanel = playPanel === "set" ? "main" : "set";
+      plBtn("⚙ 設定", "pl-mini", () => {
+        // 閉じていたら、開いて設定を出す。設定が出ているときに押したら、元に戻す
+        const wasClosed = plSet().palClosed;
+        playPanel = !wasClosed && playPanel === "set" ? "main" : "set";
+        if (wasClosed) plSetSave({ palClosed: false });
         renderPlayPal(c, k);
       }),
     );
   head.append(
-    plBtn(S.palClosed ? "▴ 開く" : "▾ 閉じる", "pl-mini", () => {
+    plBtn(S.palClosed ? "▶ 開く" : "▼ 閉じる", "pl-mini pl-tg" + (S.palClosed ? "" : " open"), () => {
       plSetSave({ palClosed: !S.palClosed });
       renderPlayPal(c, k);
     }),
@@ -22707,6 +22994,14 @@ function plPalStat(body, c, k) {
     plChip("値を決める", ":" + playSel + "=", "", (":" + playSel + "=").length),
   );
   body.append(t);
+  const fv = (plGet(PL_FAV, []) || []).filter((x) => /^(:|SANC)/i.test(x));
+  const dF = plDet("お気に入り（増減）", "fvs", true);
+  const rF = plEl("div", "pl-chips");
+  fv.forEach((x) => rF.append(plChip(x, x)));
+  rF.append(plBtn("★ 欄の内容を登録", "pl-chip sm", () => plFavAdd()));
+  if (!fv.length) rF.append(plEl("span", "pl-hint", "欄に :HP-3 などを書いて登録。ログの「☆ お気に入り」からも入れられます"));
+  dF.append(rF);
+  body.append(dF);
   const day = p.san.start != null ? p.san.lost : 0;
   body.append(plEl("p", "pl-hint", "書き方：:HP-3 ナイフ　/　:SAN-1d6　/　:幸運=5　（理由は後ろに）　/　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
   const r2 = plEl("div", "pl-row");

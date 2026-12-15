@@ -109,3 +109,40 @@
 .out-box-note {
   margin: 0 0 6px;
 }
+
+#statusAskDialog {
+  position: fixed;
+  inset: 0;
+  z-index: 3500;
+  background: rgba(4, 7, 14, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+#statusAskDialog.hidden {
+  display: none !important;
+}
+#statusAskDialog h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+.sa-list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+.sa-list button {
+  text-align: left;
+  min-height: 52px;
+  padding: 8px 12px;
+  line-height: 1.35;
+}
+.sa-list button small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.sa-list button.cur {
+  border-color: #8fb4ff;
+}

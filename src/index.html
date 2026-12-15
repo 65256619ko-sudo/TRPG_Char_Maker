@@ -123,9 +123,16 @@
  <p class="out-who" id="outWho"></p>
  <div class="out-sec"><div class="out-h">判定方式</div><div class="view-seg" role="group" aria-label="判定方式"><button type="button" class="seg" id="outRollCCB" aria-pressed="false">CCB</button><button type="button" class="seg" id="outRollCC" aria-pressed="false">CC</button></div></div>
  <div class="out-sec"><div class="out-h">チャットパレット</div><label class="switch-label"><input type="checkbox" id="outHeads">ラベル見出し行</label><label class="switch-label"><input type="checkbox" id="outMemo">成功時のメモも出力</label></div>
- <div class="out-sec"><div class="out-h">ココフォリア駒（JSON）</div><label class="switch-label"><input type="checkbox" id="outPreserve">計算式をそのまま出す（ダイスを振らない）</label><label for="outStatusMode">技能の成功値をステータスに出す</label><select id="outStatusMode"><option value="all">全部（既定）</option><option value="pick">選んだ技能だけ</option><option value="none">出さない（数値で出力）</option></select><p class="hint" id="outStatusHint"></p></div>
+ <div class="out-sec"><div class="out-h">ココフォリア駒（JSON）</div><label class="switch-label"><input type="checkbox" id="outPreserve">計算式をそのまま出す（ダイスを振らない）</label><label for="outStatusMode">技能の成功値をステータスに出す</label><select id="outStatusMode"><option value="all">全部（既定）</option><option value="pick">選んだ技能だけ</option><option value="none">出さない（数値で出力）</option></select><p class="hint" id="outStatusHint"></p><label class="switch-label"><input type="checkbox" id="outAskStatus">JSONを出すたびに、これを聞く</label></div>
  <div class="out-actions"><button type="button" class="primary" id="outCopyPalette">チャパレをコピー</button><button type="button" class="primary" id="outCopyJson">ココフォリア駒（JSON）をコピー</button><button type="button" id="outDownload">ファイル保存</button></div>
  <div class="out-sec"><div class="out-h">中身を表示</div><div class="view-seg" role="group" aria-label="中身を表示"><button type="button" class="seg" id="outShowPal" aria-pressed="false">チャパレ</button><button type="button" class="seg" id="outShowJson" aria-pressed="false">JSON</button></div><textarea id="outPreview" class="hidden" readonly aria-label="出力の中身"></textarea></div>
+</div></div>
+<div id="statusAskDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="statusAskTitle"><div class="delete-dialog-card">
+ <h2 id="statusAskTitle">技能をステータス（ラベル）にしますか？</h2>
+ <p class="muted">ココフォリアの駒のステータス欄に、技能の成功値を並べるかどうかです。</p>
+ <div class="sa-list" id="statusAskList"></div>
+ <label class="switch-label"><input type="checkbox" id="statusAskNever">次から聞かない（出力の画面で、いつでも戻せます）</label>
+ <div class="actions" style="margin-top:12px"><button type="button" id="statusAskCancel">やめる</button></div>
 </div></div>
 <div id="growthDialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="growthTitle"><div class="delete-dialog-card growth-card">
  <div class="growth-top"><button type="button" id="growthClose">← 戻る</button><h2 id="growthTitle"><svg class="ic ic-l" data-ic="growth" viewBox="0 0 24 24" aria-hidden="true"></svg>成長記録</h2></div>

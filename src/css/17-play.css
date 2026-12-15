@@ -727,3 +727,117 @@ body.play-mode #playDock {
   color: #9fb3c8;
   font-size: 0.7rem;
 }
+
+/* 折りたたみの見た目をそろえる：左の ▼＝開いている／▶＝閉じている、右の語＝押すとすること */
+.pl-det > summary,
+.pl-grp > summary,
+.pl-card > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 2px 10px;
+  margin: 2px 0;
+  border-radius: 10px;
+  background: #1a2538;
+  border: 1px solid #2f405d;
+  color: #cddcf3;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pl-det > summary::-webkit-details-marker,
+.pl-grp > summary::-webkit-details-marker,
+.pl-card > summary::-webkit-details-marker {
+  display: none;
+}
+.pl-det > summary::before,
+.pl-grp > summary::before,
+.pl-card > summary::before {
+  content: "▶";
+  font-size: 0.7rem;
+  color: #8fb4ff;
+  flex: none;
+}
+.pl-det[open] > summary::before,
+.pl-grp[open] > summary::before,
+.pl-card[open] > summary::before {
+  content: "▼";
+}
+.pl-det > summary::after,
+.pl-grp > summary::after,
+.pl-card > summary::after {
+  content: "開く";
+  margin-left: auto;
+  flex: none;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: #8fa3bf;
+}
+.pl-det[open] > summary::after,
+.pl-grp[open] > summary::after,
+.pl-card[open] > summary::after {
+  content: "閉じる";
+}
+.pl-det[open] > summary {
+  background: #223049;
+}
+.pl-det > summary small,
+.pl-grp > summary small {
+  font-weight: 400;
+  color: #9fb3c8;
+}
+.pl-det > :not(summary) {
+  margin-top: 4px;
+}
+.pl-grp {
+  padding: 4px;
+}
+.pl-grp > .pl-li {
+  margin: 6px 4px;
+}
+#playPalHead {
+  cursor: pointer;
+  padding: 4px 10px;
+  margin: 2px 8px 0;
+  border-radius: 10px;
+  background: #223049;
+  min-height: 40px;
+}
+#playPalHead.closed {
+  background: #1a2538;
+}
+.pl-pt {
+  color: #e2ebfa;
+  font-size: 0.86rem;
+}
+.pl-tg,
+.pl-fold {
+  min-width: 78px;
+  background: #2a3b5c;
+  border: 1px solid #4a6490;
+  color: #e2ebfa;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.pl-fold {
+  min-height: 32px;
+}
+.pl-fold:not(.open) {
+  background: #35507f;
+}
+.pl-sum {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: #c9d8ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-toprow .pl-sum + .pl-name,
+.pl-toprow:has(.pl-sum) .pl-name {
+  flex: 0 1 auto;
+}
