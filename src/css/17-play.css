@@ -1008,3 +1008,88 @@ body.play-mode #playDock {
 #playView.pl-logtab #playLatest {
   display: none;
 }
+
+/* ===== 使いやすさの見直し（12/15 夜） ===== */
+/* キーボードが出たとき、下の帯を見えている範囲の下端に置く */
+body.play-mode #playDock {
+  bottom: var(--kb, 0px);
+}
+/* チャパレは、画面の空いている高さいっぱいまで広げる（上の空白を無くす） */
+#playPalBody {
+  max-height: max(150px, calc(var(--vvh, 100vh) - 285px));
+}
+#playPalBody.tall {
+  max-height: max(150px, calc(var(--vvh, 100vh) - 285px));
+}
+/* 道具の行：1行で横にスライド */
+.pl-tool {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  margin: 2px 0;
+  scrollbar-width: none;
+}
+.pl-tool::-webkit-scrollbar {
+  display: none;
+}
+.pl-tool > .pl-chip {
+  flex: 0 0 auto;
+  margin: 0;
+}
+/* 技能：そろった格子。名前は左、数値は右 */
+.pl-chips.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+.pl-chips.grid > .pl-chip.skill {
+  justify-content: space-between;
+  min-width: 0;
+  padding: 2px 9px;
+  min-height: 38px;
+}
+.pl-chips.grid > .pl-chip.skill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 増減：対象は1行で選び、量は格子で大きく */
+.pl-selrow {
+  margin: 0 0 4px;
+}
+.pl-amts {
+  display: grid;
+  grid-template-columns: 26px repeat(7, 1fr);
+  gap: 5px;
+  margin: 5px 0;
+  align-items: stretch;
+}
+.pl-amts > .pl-chip {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0;
+  justify-content: center;
+}
+.pl-amts > .pl-sg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.pl-chips.grid > .pl-chip.skill > span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.15;
+  font-size: 0.82rem;
+  text-align: left;
+  word-break: break-all;
+}
+.pl-chips.grid > .pl-chip.skill {
+  min-height: 42px;
+}

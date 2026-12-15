@@ -21,7 +21,7 @@ var PL_FAV = "trpg_play_favs_v1",
   PL_TBL = "trpg_play_tables_v1",
   PL_SET = "trpg_play_set_v1",
   PL_USE = "trpg_play_use_v1";
-var PL_TITLES = { dice: "チャパレ（ダイス）", stat: "チャパレ（増減）", tbl: "ランダム表", log: "ログ・シナリオ・成長" };
+var PL_TITLES = { dice: "ダイス", stat: "増減", tbl: "表", log: "ログ・シナリオ・成長" };
 // 技能名の読み（予測変換用。名前だけの対応表）
 var PL_YOMI = {
   目星: "めぼし",
@@ -343,6 +343,19 @@ function plBuild() {
       plRender();
     };
   });
+  // キーボードが出ても、下の帯が隠れないようにする（見えている範囲に合わせる）
+  const vv = window.visualViewport;
+  if (vv) {
+    const sync = () => {
+      const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      const st = document.documentElement.style;
+      st.setProperty("--kb", kb + "px");
+      st.setProperty("--vvh", Math.round(vv.height) + "px");
+    };
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    sync();
+  }
   if (window.ResizeObserver) {
     new ResizeObserver(() => {
       document.body.style.setProperty("--dock-h", plId("playDock").offsetHeight + "px");
@@ -1281,7 +1294,7 @@ function renderPlayPal(c, k) {
     if (e.target.closest("button")) return;
     togglePal();
   };
-  head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab]));
+  head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab] + (playTab === "stat" ? "：" + playSel : "")));
   if (playTab === "dice")
     head.append(
       plBtn("⚙ 設定", "pl-mini", () => {
@@ -1306,9 +1319,10 @@ function renderPlayPal(c, k) {
   plSyncArmed();
 }
 function plPalDice(body, c, k) {
-  const top = plEl("div", "pl-row");
-  top.append(
-    plBtn("判定：" + rollMode + (rollMode === "CCB" ? "（6版）" : "（7版）"), "pl-chip", () => {
+  // 道具の行は1行（横にスライドできる）。技能のボタンを一番目立つ場所に置く
+  const tool = plEl("div", "pl-tool");
+  tool.append(
+    plBtn(rollMode === "CCB" ? "CCB 6版" : "CC 7版", "pl-chip sm on", () => {
       rollMode = rollMode === "CCB" ? "CC" : "CCB";
       try {
         localStorage.setItem("trpgCharmakerRollMode_v1", rollMode);
@@ -1316,15 +1330,12 @@ function plPalDice(body, c, k) {
       updateRollModeButton();
       renderPlayPal(plRec(), plCalc(plRec()));
     }),
-    plChip("対抗", "RES()", "", 4),
-    plBtn("★登録", "pl-chip", () => plFavAdd()),
+    plChip("対抗", "RES()", "sm", 4),
   );
-  body.append(top);
-  const adj = plEl("div", "pl-row");
-  adj.append(plEl("span", "pl-hint", "補正を書き足す"));
-  ["-20", "-10", "-5", "+5", "+10", "+20"].forEach((t) => adj.append(plBtn(t.replace("-", "−").replace("+", "＋"), "pl-chip sm", () => plAppend(t))));
-  body.append(adj);
-  const dsk = plDet("技能", "sk", true);
+  ["-20", "-10", "-5", "+5", "+10", "+20"].forEach((t) => tool.append(plBtn(t.replace("-", "−").replace("+", "＋"), "pl-chip sm", () => plAppend(t))));
+  tool.append(plBtn("★", "pl-chip sm", () => plFavAdd()));
+  tool.lastChild.setAttribute("aria-label", "いまの式をお気に入りに登録");
+  body.append(tool);
   const q = plEl("input", "pl-q");
   q.type = "search";
   q.placeholder = "技能を探す（ひらがなでも）";
@@ -1335,10 +1346,9 @@ function plPalDice(body, c, k) {
     playQ = q.value;
     fillSkills();
   };
-  dsk.append(q);
-  const sk = plEl("div", "pl-chips");
-  dsk.append(sk);
-  body.append(dsk);
+  body.append(q);
+  const sk = plEl("div", "pl-chips grid");
+  body.append(sk);
   const fillSkills = () => {
     sk.innerHTML = "";
     const f = plNorm(playQ.trim());
@@ -1479,8 +1489,8 @@ function plPalStat(body, c, k) {
   const main = ["HP", "MP", "SAN"].filter((n) => bases[n] != null);
   if (bases[playSel] == null) playSel = main[0] || all[0] || "HP";
   // ステータスは全部ここに並べる（折りたたみ可）。押すと対象になる
-  const d = plDet("ステータス（押して選ぶ）　いま：" + playSel, "st", true);
-  const r0 = plEl("div", "pl-chips");
+  const d = plEl("div", "pl-selrow");
+  const r0 = plEl("div", "pl-tool");
   main.concat(all.filter((n) => !main.includes(n))).forEach((n) => {
     const cur = plCur(c, k, n);
     r0.append(
@@ -1507,12 +1517,12 @@ function plPalStat(body, c, k) {
   }
   d.append(pinRow);
   body.append(d);
-  const amts = ["1", "2", "3", "4", "5", "1d3", "1d6", "2d6"];
+  const amts = ["1", "2", "3", "5", "1d3", "1d6", "2d6"];
   [
     ["−", "-"],
     ["＋", "+"],
   ].forEach(([lab, sg]) => {
-    const r = plEl("div", "pl-row");
+    const r = plEl("div", "pl-amts");
     r.append(plEl("span", "pl-sg " + (sg === "-" ? "m" : "p"), lab));
     amts.forEach((a) => r.append(plChip(a, ":" + playSel + sg + a)));
     body.append(r);
@@ -1529,11 +1539,11 @@ function plPalStat(body, c, k) {
   const rF = plEl("div", "pl-chips");
   fv.forEach((x) => rF.append(plChip(x, x)));
   rF.append(plBtn("★ 欄の内容を登録", "pl-chip sm", () => plFavAdd()));
-  if (!fv.length) rF.append(plEl("span", "pl-hint", "欄に :HP-3 などを書いて登録。ログの「☆ お気に入り」からも入れられます"));
+  if (!fv.length) rF.append(plEl("span", "pl-hint", "欄に :HP-3 と書いて★。ログの「☆」からも入れられます"));
   dF.append(rF);
   body.append(dF);
   const day = p.san.start != null ? p.san.lost : 0;
-  body.append(plEl("p", "pl-hint", "書き方：:HP-3 ナイフ　/　:SAN-1d6　/　:幸運=5　（理由は後ろに）　/　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
+  body.append(plEl("p", "pl-hint", "欄への書き方：:HP-3 ナイフ　:幸運=5　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
   const r2 = plEl("div", "pl-row");
   r2.append(
     plBtn("1日の区切り", "pl-chip sm", () => {
