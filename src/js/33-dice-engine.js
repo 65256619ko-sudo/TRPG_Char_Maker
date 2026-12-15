@@ -274,7 +274,11 @@ const DiceEngine = (function () {
   }
   function lookup(name, ctx) {
     const k = findKey(ctx, name);
-    if (k === undefined) throw err("「" + name + "」の値が分かりません");
+    if (k === undefined) {
+      const ex = err("「" + name + "」の値が分かりません");
+      ex.unknown = name;
+      throw ex;
+    }
     const v = ctx[k];
     if (typeof v === "bigint") return v;
     const n = Number(v);

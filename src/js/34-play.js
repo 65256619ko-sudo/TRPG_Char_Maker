@@ -195,6 +195,7 @@ function plData(c) {
     delete p.grow;
   }
   p.sc.forEach((s) => {
+    if (!s.gr || typeof s.gr !== "object") s.gr = {}; // 成長ロールの結果 {技能名:{roll,val,ok,gain}}
     if (!Array.isArray(s.grow)) s.grow = [];
     if (s.sent == null) s.sent = "";
   });
@@ -460,8 +461,112 @@ async function plExec(raw) {
     else r = await plRoll(t, t);
     if (r !== false) plLearn(t);
   } catch (e) {
+    // 名前が分からないだけなら、エラーにせず「もしかして」を聞く
+    let fixed = null;
+    try {
+      fixed = await plDidYouMean(t, e, c, k);
+    } catch (e2) {}
+    if (fixed) return plExec(fixed);
     plStrip({ cls: "err", label: "エラー", text: e.message || String(e) });
   }
+}
+function plLev(a, b) {
+  const m = a.length,
+    n = b.length;
+  const d = [];
+  for (let i = 0; i <= m; i++) d[i] = [i];
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+// 近い名前を探す（読み・部分一致・1〜2文字の打ち間違い）
+function plClosest(word, list, keysOf) {
+  const q = plNorm(word);
+  if (!q) return [];
+  return list
+    .map((it) => {
+      const keys = keysOf(it).map(plNorm).filter(Boolean);
+      let s = plMatch(q, keys);
+      if (s <= 0 && q.length >= 2) {
+        const dist = Math.min.apply(null, keys.map((x) => plLev(q, x)));
+        if (dist <= (q.length <= 3 ? 1 : 2)) s = 40 - dist * 10;
+      }
+      return { it, s };
+    })
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, 4)
+    .map((x) => x.it);
+}
+// 選んでもらう小さなダイアログ（技能の質問の画面を使い回す）。戻り値：選んだ番号／やめたら null
+function plChoice(title, desc, opts) {
+  return new Promise((resolve) => {
+    const dlg = plId("statusAskDialog"),
+      list = plId("statusAskList"),
+      never = plId("statusAskNever");
+    never.parentNode.classList.add("hidden");
+    plId("statusAskTitle").textContent = title;
+    plId("statusAskDesc").textContent = desc;
+    list.textContent = "";
+    const done = (r) => {
+      dlg.classList.add("hidden");
+      dlg.onclick = null;
+      plId("statusAskCancel").onclick = null;
+      document.removeEventListener("keydown", onKey, true);
+      never.parentNode.classList.remove("hidden");
+      resolve(r);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        done(null);
+      }
+    };
+    opts.forEach((o, i) => {
+      const b = plEl("button", i === 0 ? "primary" : "");
+      b.type = "button";
+      b.append(o.label);
+      if (o.hint) b.append(plEl("small", null, o.hint));
+      b.onclick = () => done(i);
+      list.append(b);
+    });
+    plId("statusAskCancel").onclick = () => done(null);
+    dlg.onclick = (e) => {
+      if (e.target === dlg) done(null);
+    };
+    document.addEventListener("keydown", onKey, true);
+    dlg.classList.remove("hidden");
+    list.querySelector("button").focus();
+  });
+}
+// 名前が見つからなかったときの「もしかして」。直した式を返す。やめる・候補なしは null
+async function plDidYouMean(t, e, c, k) {
+  let word = null,
+    cands = [],
+    build = null,
+    kind = "";
+  if (e && e.unknown) {
+    word = e.unknown;
+    kind = "技能・ステータス";
+    cands = plClosest(word, plNameCands(c, k), (x) => [x.name, PL_YOMI[x.name] || ""]).map((x) => ({ label: x.name, hint: String(x.val) }));
+    build = (n) => (t.includes("{" + word + "}") ? t.split("{" + word + "}").join("{" + n + "}") : t.split(word).join("{" + n + "}"));
+  } else if (e && e.unknownStat) {
+    word = e.unknownStat;
+    kind = "ステータス";
+    const b = plBases(k);
+    cands = plClosest(word, Object.keys(b), (n) => [n, PL_YOMI[n] || ""]).map((n) => ({ label: n, hint: String(plCur(c, k, n)) }));
+    build = (n) => t.replace(/^:\s*[^\s+\-=]+/, ":" + n);
+  } else if (e && e.unknownTable) {
+    word = e.unknownTable;
+    kind = "表";
+    cands = plClosest(word, plTables(), (x) => [x.name]).map((x) => ({ label: x.name, hint: x.rows.length + "項目" }));
+    build = (n) => t.replace(/^(?:表|table|tbl)\s+.+$/i, "表 " + n);
+  }
+  if (!word || !cands.length) return null;
+  const i = await plChoice("「" + word + "」は見つかりません", "もしかして、この" + kind + "ですか？選ぶと、その名前に直して実行します。", cands);
+  return i == null ? null : build(cands[i].label);
 }
 
 // ---------- 最新の結果（上にいつも出る） ----------
@@ -621,6 +726,10 @@ async function plRoll(cmd, label) {
       plStrip({ cls: "empty", label: "中止しました" });
       return false;
     }
+    if (e && e.unknown) {
+      plStripFromLog(c); // 名前の打ち間違いは、呼び出し元で「もしかして」を聞く
+      throw e;
+    }
     plStrip({ cls: "err", label: "エラー", text: e.message || String(e) });
     return false;
   } finally {
@@ -666,7 +775,11 @@ async function plCmdStat(c, k, t) {
   const names = Object.keys(plBases(k));
   if (!m) throw Error("書き方：:HP-3 理由　／　:SAN-1d6 ナイフ　／　:幸運=5\n使える名前：" + names.slice(0, 14).join("、") + "…");
   const n = plFind(plBases(k), m[1]);
-  if (!n) throw Error("「" + m[1] + "」というステータスがありません。\n使える名前：" + names.slice(0, 14).join("、") + "…");
+  if (!n) {
+    const ex = Error("「" + m[1] + "」というステータスがありません。\n使える名前：" + names.slice(0, 14).join("、") + "…");
+    ex.unknownStat = m[1];
+    throw ex;
+  }
   const a = await plAmount(m[3], c, k);
   const from = plCur(c, k, n);
   const d = m[2] === "=" ? a.v - from : m[2] === "-" ? -a.v : a.v;
@@ -745,7 +858,11 @@ async function plCmdTable(c, k, name) {
   const tbls = plTables();
   const low = name.toLowerCase();
   const t = tbls.find((x) => String(x.name).toLowerCase() === low) || tbls.find((x) => String(x.name).toLowerCase().includes(low));
-  if (!t) throw Error("「" + name + "」という表がありません。表タブで登録できます");
+  if (!t) {
+    const ex = Error("「" + name + "」という表がありません。表タブで登録できます");
+    ex.unknownTable = name;
+    throw ex;
+  }
   if (!t.rows.length) throw Error("「" + t.name + "」に項目がありません");
   const idx = Math.floor(Math.random() * t.rows.length);
   const txt = await plTableText(t.rows[idx], plCtx(c, k));
@@ -1624,17 +1741,28 @@ function plPalLog(body, c, k) {
   const dg = plDet("成長の候補（このシナリオで成功した技能）", "gr", true);
   const sc = plSc(c);
   const g = plEl("div", "pl-chips");
-  sc.grow.forEach((n, i) =>
+  sc.grow.forEach((n, i) => {
+    const r = sc.gr[n];
+    const lab = r ? n + "　" + r.roll + (r.ok ? " 成功 ＋" + r.gain : " 失敗") : n;
     g.append(
-      plBtn(n + " ×", "pl-chip sm", () => {
+      plBtn(lab + " ×", "pl-chip sm" + (r ? (r.ok ? " on" : " pl-ghost") : ""), () => {
         sc.grow.splice(i, 1);
+        delete sc.gr[n];
         plSave();
         renderPlayPal(c, k);
       }),
-    ),
-  );
+    );
+  });
   if (!sc.grow.length) g.append(plEl("span", "pl-hint", "技能の判定に成功すると、ここに溜まります（チャパレの技能ボタンか {技能名} で判定したとき）"));
   dg.append(g);
+  const todo = sc.grow.filter((n) => !sc.gr[n]).length;
+  const rollRow = plEl("div", "pl-row");
+  if (sc.grow.length)
+    rollRow.append(
+      plBtn(todo ? "成長ロールをする（" + todo + "件）" : "成長ロールをやり直す", "pl-chip", () => plGrowthRoll(todo === 0)),
+      plEl("span", "pl-hint", "1d100が技能値より大きければ成功。成功すると1d10上がります"),
+    );
+  dg.append(rollRow);
   const sendRow = plEl("div", "pl-row r");
   sendRow.append(plBtn("成長記録に送る", "primary pl-send", () => plSendGrowth()));
   dg.append(sendRow);
@@ -1659,13 +1787,45 @@ function plPalLog(body, c, k) {
   dop.append(r);
   body.append(dop);
 }
+// 成長ロール：候補の技能を、いまの技能値で振る。1d100が技能値より大きければ成功、1d10上がる
+async function plGrowthRoll(again) {
+  const c = plRec(),
+    k = plCalc(c),
+    sc = plSc(c);
+  const names = sc.grow.filter((n) => again || !sc.gr[n]);
+  if (!names.length) return;
+  for (const n of names) {
+    const sk = k && k.skills.find((s) => s.name === n);
+    const val = sk && sk.val != null ? sk.val : null;
+    if (val == null) {
+      toast("「" + n + "」の技能値が分かりません");
+      continue;
+    }
+    const r = await DiceEngine.run("1d100");
+    const roll = Number(r.rows[0].total);
+    const ok = roll > val || (rollMode === "CC" && roll > 95);
+    let gain = 0;
+    if (ok) gain = Number((await DiceEngine.run("1d10")).rows[0].total);
+    sc.gr[n] = { roll, val, ok, gain };
+    plPush(c, { k: "roll", in: "成長ロール：" + n + "（" + val + "）", text: "(1D100>" + val + ") > " + roll + " > " + (ok ? "成長 ＋" + gain + "（" + val + "→" + (val + gain) + "）" : "成長なし"), rank: null, rl: ok ? "成長" : "なし" });
+    plStrip({ cls: ok ? "ok" : "ng", label: "成長：" + n, big: String(roll), badge: ok ? "＋" + gain + "（" + val + "→" + (val + gain) + "）" : "成長なし" });
+  }
+  plSave();
+  renderPlayPal(c, k);
+}
 // 成長記録へ：成功した技能（候補）と、ステータスの増減の合計を、「未反映」の下書きとして成長記録に入れる
 function plSendGrowthEntry(c, scenario) {
   const p = plData(c);
   const sc = plSc(c);
   const f = c.form;
   if (!Array.isArray(f.growthLog)) f.growthLog = [];
-  const growth = sc.grow.map((n) => ({ skill: n, amount: "1d10" }));
+  // 成長ロール済みなら、成功した分を決まった値で。まだなら、1d10で下書き
+  const growth = [];
+  sc.grow.forEach((n) => {
+    const r = sc.gr && sc.gr[n];
+    if (!r) growth.push({ skill: n, amount: "1d10" });
+    else if (r.ok) growth.push({ skill: n, amount: String(r.gain) });
+  });
   const since = sc.sent || "";
   const net = {};
   p.log.forEach((e) => {
@@ -1674,19 +1834,22 @@ function plSendGrowthEntry(c, scenario) {
   Object.keys(net).forEach((n) => {
     if (net[n] !== 0) growth.push({ skill: n, amount: (net[n] > 0 ? "+" : "") + net[n] });
   });
-  if (!growth.length) return 0;
+  if (!growth.length && !sc.grow.length) return 0;
   const d = new Date();
   const date = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   f.growthLog.push({
     id: "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     date,
     scenario,
-    memo: "プレイ画面から。技能の成長は、成長ロール（1d100が技能値より大きいとき）に成功した行だけ残してください。",
+    memo: sc.grow.some((n) => !(sc.gr && sc.gr[n]))
+      ? "プレイ画面から。技能の成長は、成長ロール（1d100が技能値より大きいとき）に成功した行だけ残してください。"
+      : "プレイ画面から。成長ロール済み（成功した技能だけ入れています）。",
     growth,
     gains: [],
     applied: false,
   });
   sc.grow = [];
+  sc.gr = {};
   sc.sent = new Date().toISOString();
   p.san = { start: null, lost: 0 };
   c.updatedAt = new Date().toISOString();

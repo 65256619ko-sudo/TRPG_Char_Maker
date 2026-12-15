@@ -261,6 +261,9 @@ function askSkillStatus(current) {
       list = outEl("statusAskList"),
       never = outEl("statusAskNever");
     never.checked = false;
+    never.parentNode.classList.remove("hidden");
+    outEl("statusAskTitle").textContent = "技能をステータス（ラベル）にしますか？";
+    outEl("statusAskDesc").textContent = "ココフォリアの駒のステータス欄に、技能の成功値を並べるかどうかです。";
     list.textContent = "";
     const done = (r) => {
       dlg.classList.add("hidden");

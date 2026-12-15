@@ -46,7 +46,7 @@
 - `js/22-portraits.js`（475行）: portraitStep portraitFull scheduleImageGc formImageIds allSavedImageIds gcImages collectBackupImages restoreBackupImages
 - `js/23-viewer.js`（601行）: viewerCompute vwSec vwTile vwSubst vwGrowthRows vwDetailBody vwTapTiles vwSkillDetail
 - `js/24-viewer-nav-presets.js`（543行）: viewerBarMode showViewer showViewerFromEditor returnToEditorFromViewer 【v85：他ツールから来たキャラの標準ダメージ／い】 presetDamageFor applyDefaultDamage iaLooksLike
-- `js/25-card-output.js`（498行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
+- `js/25-card-output.js`（501行）: 【ホームのカードの「⋯」メニューと、ホームから使え】 cardRecord removeCharacterFromGroup cardActionList cardRadialActions closeCardMenu openCardMenu cardLoadBackground
 - `js/26-viewer-modes.js`（421行）: 【閲覧モードの改善：シンプル／くわしく、確認印、戦】 vwGetMode vwSetMode vwIsOriginal vwSkillTouched vwLim vwModeBar vwChecks
 - `js/27-multi-damage.js`（104行）: 【1つの技能に、ダメージ式を複数つける】 rowDamageExtras rowDamageMoreData rowDamageList rowHasDamage rowDamageTexts addDamageExtra setRowDamageMore
 - `js/28-share-hub.js`（303行）: 【「共有・出力」と「反映・読み込み」：ばらばらだっ】 crc32 pngChunks pngEmbed pngExtractShare isImageFile openCharacterFromImage vwShareCode
@@ -54,5 +54,5 @@
 - `js/30-history-back.js`（79行）: 【戻る操作（スマホの戻るボタン・ブラウザの戻る）へ】
 - `js/31-edit-undo.js`（178行）: 【編集の取り消し・やり直し（変更ごとの状態を、でき】
 - `js/32-abilities.js`（498行）: 【自作の術・能力：ルールを先に決めておき、n を入】
-- `js/33-dice-engine.js`（682行）: 
-- `js/34-play.js`（1715行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId
+- `js/33-dice-engine.js`（686行）: 
+- `js/34-play.js`（1878行）: 【プレイ画面（ホームのカード／閲覧画面から入る）】 plGet plPut plSet plSetSave plEl plBtn plId
