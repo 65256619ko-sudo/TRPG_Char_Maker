@@ -16,6 +16,7 @@ var playScAll = false; // true＝全シナリオを並べる
 var playFavEdit = false;
 var playPanel = "main"; // "main" / "set"（ダイス）、"main" / "edit"（表）
 var playQ = "";
+var playLogPalOpen = false; // 「ログ」タブのチャパレが開いているか（保存しない）
 var PL_FAV = "trpg_play_favs_v1",
   PL_TBL = "trpg_play_tables_v1",
   PL_SET = "trpg_play_set_v1",
@@ -352,6 +353,8 @@ function plRender() {
   if (!c) return;
   const k = plCalc(c);
   document.querySelectorAll("#playBar [data-pane]").forEach((b) => b.classList.toggle("on", b.dataset.pane === playTab));
+  // ログの一覧は「ログ」タブのときだけ。ほかのタブでは、最新の結果の1行だけを出す
+  plId("playView").classList.toggle("pl-logtab", playTab === "log");
   renderPlayHead(c, k);
   renderPlayPal(c, k);
   renderPlayLog(c);
@@ -1146,14 +1149,20 @@ function plChip(label, cmd, cls, caret) {
 }
 function renderPlayPal(c, k) {
   const S = plSet();
+  // 「ログ」タブでは、ログ一覧を広く見せるため、チャパレは初めは閉じておく（この状態は保存しない）
+  S.palClosed = playTab === "log" ? !playLogPalOpen : S.palClosed;
+  const togglePal = () => {
+    if (playTab === "log") playLogPalOpen = !playLogPalOpen;
+    else plSetSave({ palClosed: !plSet().palClosed });
+    renderPlayPal(c, k);
+  };
   const head = plId("playPalHead"),
     body = plId("playPalBody");
   head.innerHTML = "";
   head.classList.toggle("closed", S.palClosed);
   head.onclick = (e) => {
     if (e.target.closest("button")) return;
-    plSetSave({ palClosed: !S.palClosed });
-    renderPlayPal(c, k);
+    togglePal();
   };
   head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab]));
   if (playTab === "dice")
@@ -1167,10 +1176,7 @@ function renderPlayPal(c, k) {
       }),
     );
   head.append(
-    plBtn(S.palClosed ? "▶ 開く" : "▼ 閉じる", "pl-mini pl-tg" + (S.palClosed ? "" : " open"), () => {
-      plSetSave({ palClosed: !S.palClosed });
-      renderPlayPal(c, k);
-    }),
+    plBtn(S.palClosed ? "▶ 開く" : "▼ 閉じる", "pl-mini pl-tg" + (S.palClosed ? "" : " open"), togglePal),
   );
   body.innerHTML = "";
   body.classList.toggle("hidden", S.palClosed);
