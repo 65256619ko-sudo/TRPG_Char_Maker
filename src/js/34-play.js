@@ -5,7 +5,7 @@
 // 注意：このファイルは起動処理より後ろに置かれる。トップレベルの const / let は使わない（var を使う）。
 var playId = null; // いま開いているキャラクターのid
 var playFrom = "home"; // 戻り先："home" / "viewer"
-var playTab = "dice"; // "dice" / "stat" / "tbl" / "log"
+var playTab = "dice"; // 見えているページ："dice"（左）/ "stat"（右）
 var playSel = "HP"; // 増減チャパレの対象
 var playBusy = null; // 振っている間の AbortController
 var playBuilt = false;
@@ -14,14 +14,15 @@ var playFind = ""; // "" / crit / fumble / cf / one / hundred / ok / ng
 var playLogQ = "";
 var playScAll = false; // true＝全シナリオを並べる
 var playFavEdit = false;
-var playPanel = "main"; // "main" / "set"（ダイス）、"main" / "edit"（表）
+var playPanel = "main"; // 右ページ："main" / "edit"（表の編集）
 var playQ = "";
-var playLogPalOpen = false; // 「ログ」タブのチャパレが開いているか（保存しない）
+var playSheet = false; // 下から引き出すログが開いているか（保存しない）
+var playSetOpen = false; // ⚙設定が開いているか
+var playPop = null; // ヘッダーの数値を押して出した「±」の対象
 var PL_FAV = "trpg_play_favs_v1",
   PL_TBL = "trpg_play_tables_v1",
   PL_SET = "trpg_play_set_v1",
   PL_USE = "trpg_play_use_v1";
-var PL_TITLES = { dice: "ダイス", stat: "増減", tbl: "表", log: "ログ・シナリオ・成長" };
 // 技能名の読み（予測変換用。名前だけの対応表）
 var PL_YOMI = {
   目星: "めぼし",
@@ -300,11 +301,14 @@ function playOpen(id) {
   setScreen("play");
   playTab = "dice";
   playPanel = "main";
+  playSheet = false;
+  playSetOpen = false;
+  playPop = null;
   playScAll = false;
   plId("plCmd").value = "";
   plRender();
+  plId("playSwipe").scrollLeft = 0;
   plStripFromLog(c);
-  plScrollEnd();
 }
 function playClose() {
   if (playBusy) playBusy.abort();
@@ -326,11 +330,13 @@ function plBuild() {
       plSugList[0].apply();
       plSyncArmed();
       plRenderSug();
+      plRenderCtx();
     }
   };
   inp.oninput = () => {
     plSyncArmed();
     plRenderSug();
+    plRenderCtx();
   };
   inp.onfocus = plRenderSug;
   inp.onclick = plRenderSug;
@@ -346,17 +352,33 @@ function plBuild() {
   plId("plClear").onclick = () => {
     inp.value = "";
     plSyncArmed();
+    plRenderCtx();
     inp.focus();
     plRenderSug();
   };
-  plId("playBack").onclick = playClose;
-  document.querySelectorAll("#playBar [data-pane]").forEach((b) => {
-    b.onclick = () => {
-      playTab = b.dataset.pane;
-      playPanel = "main";
-      plRender();
-    };
-  });
+  // 左右にスワイプして、ダイス／増減・表を切り替える（動いた先を見出しに反映）
+  const sw = plId("playSwipe");
+  let raf = 0;
+  sw.addEventListener(
+    "scroll",
+    () => {
+      if (Date.now() < plPageLock) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const t = sw.clientWidth && Math.round(sw.scrollLeft / sw.clientWidth) >= 1 ? "stat" : "dice";
+        if (t !== playTab) {
+          playTab = t;
+          plSyncSeg();
+        }
+      });
+    },
+    { passive: true },
+  );
+  // いちばん下の「最新の結果」を押すと、ログが下から出てくる
+  plId("playLatest").onclick = (e) => {
+    if (e.target.closest("button")) return;
+    plToggleSheet();
+  };
   // キーボードが出ても、下の帯が隠れないようにする（見えている範囲に合わせる）
   const vv = window.visualViewport;
   if (vv) {
@@ -365,6 +387,8 @@ function plBuild() {
       const st = document.documentElement.style;
       st.setProperty("--kb", kb + "px");
       st.setProperty("--vvh", Math.round(vv.height) + "px");
+      st.setProperty("--vvt", Math.round(vv.offsetTop) + "px");
+      document.body.classList.toggle("kb-on", kb > 120);
     };
     vv.addEventListener("resize", sync);
     vv.addEventListener("scroll", sync);
@@ -376,19 +400,44 @@ function plBuild() {
     }).observe(plId("playDock"));
   }
 }
+var plPageLock = 0;
+function plGoPage(t) {
+  playTab = t;
+  const sw = plId("playSwipe");
+  plPageLock = Date.now() + 500;
+  sw.scrollTo({ left: t === "stat" ? sw.clientWidth : 0, behavior: "smooth" });
+  plSyncSeg();
+}
+function plSyncSeg() {
+  document.querySelectorAll("#playHead .pl-segb").forEach((b) => b.classList.toggle("on", b.dataset.page === playTab));
+}
+// ログの引き出し：開く／閉じる（開いたら、いちばん新しいログを見せる）
+function plToggleSheet(force) {
+  playSheet = force == null ? !playSheet : !!force;
+  if (playSheet) playSetOpen = false;
+  plRender();
+  if (playSheet) plScrollEnd();
+}
 function plRender() {
   const c = plRec();
   if (!c) return;
   const k = plCalc(c);
-  document.querySelectorAll("#playBar [data-pane]").forEach((b) => b.classList.toggle("on", b.dataset.pane === playTab));
-  // ログの一覧は「ログ」タブのときだけ。ほかのタブでは、最新の結果の1行だけを出す
-  plId("playView").classList.toggle("pl-logtab", playTab === "log");
+  plId("playView").classList.toggle("sheet-open", playSheet);
+  plId("playSheet").classList.toggle("hidden", !playSheet);
+  plId("playSetBox").classList.toggle("hidden", !playSetOpen);
   renderPlayHead(c, k);
   renderPlayPal(c, k);
   renderPlayLog(c);
+  plRenderCtx();
 }
+// ログの引き出しを開いているときは、そこを一番下まで。閉じているときは何もしない
 function plScrollEnd() {
-  requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight)));
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const sh = plId("playSheet");
+      if (sh && !sh.classList.contains("hidden")) sh.scrollTop = sh.scrollHeight;
+    }),
+  );
 }
 function renderPlayHead(c, k) {
   const S = plSet(),
@@ -396,61 +445,137 @@ function renderPlayHead(c, k) {
   const box = plId("playHead");
   box.innerHTML = "";
   const top = plEl("div", "pl-toprow");
-  top.append(plEl("span", "pl-name", c.name || "名称未設定"));
-  const sc = plBtn("📖 " + plSc(c).name, "pl-sc", () => {
-    playTab = "log";
-    playPanel = "main";
+  const back = plBtn("←", "pl-back", () => playClose());
+  back.id = "playBack";
+  back.setAttribute("aria-label", "戻る");
+  top.append(back, plEl("span", "pl-name", c.name || "名称未設定"));
+  box.classList.toggle("closed", !!S.headClosed);
+  {
+    // 閉じているとき・キーボードが出ているときは、HP/MP/SANを1行で見せる
+    const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
+    top.append(plEl("span", "pl-sum", sm));
+  }
+  const sc = plBtn("📖 " + plSc(c).name, "pl-sc" + (playSheet ? " on" : ""), () => {
+    // シナリオの切り替えは、ログの引き出しの上のほう
+    if (playSheet) {
+      plToggleSheet(false);
+      return;
+    }
+    plSetSave({ open: Object.assign({}, plSet().open, { sc: true }) });
+    plToggleSheet(true);
+    plId("playSheet").scrollTop = 0;
+  });
+  sc.title = "シナリオを切り替える（ログを開く）";
+  const gear = plBtn("⚙", "pl-gear" + (playSetOpen ? " on" : ""), () => {
+    playSetOpen = !playSetOpen;
+    if (playSetOpen) playSheet = false;
     plRender();
   });
-  sc.title = "シナリオを切り替える（ログのタブ）";
-  top.append(sc);
-  if (S.headClosed) {
-    const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
-    top.insertBefore(plEl("span", "pl-sum", sm), sc);
-  }
+  gear.setAttribute("aria-label", "設定");
   top.append(
+    sc,
+    gear,
     plBtn(S.headClosed ? "▶ 開く" : "▼ 閉じる", "pl-fold" + (S.headClosed ? "" : " open"), () => {
       plSetSave({ headClosed: !S.headClosed });
       renderPlayHead(c, k);
     }),
   );
   box.append(top);
-  if (S.headClosed) return;
-  const row = plEl("div", "pl-tiles");
-  ["HP", "MP", "SAN"].concat(p.pins.filter((n) => !["HP", "MP", "SAN"].includes(n))).forEach((n) => {
-    const cur = plCur(c, k, n),
-      max = plMax(k, n);
-    if (cur == null) return;
-    const t = plEl("button", "pl-tile" + (playTab === "stat" && playSel === n ? " sel" : ""));
-    t.type = "button";
-    t.append(plEl("span", "pl-tl", n));
-    t.append(plEl("b", "pl-tv" + (cur <= 0 && ["HP", "MP", "SAN"].includes(n) ? " warn" : ""), String(cur)));
-    t.append(plEl("small", null, max == null ? "" : "/" + max));
-    t.onclick = () => {
-      playSel = n;
-      playTab = "stat";
-      playPanel = "main";
-      plRender();
-    };
-    row.append(t);
+  if (!S.headClosed) {
+    const row = plEl("div", "pl-tiles");
+    ["HP", "MP", "SAN"].concat(p.pins.filter((n) => !["HP", "MP", "SAN"].includes(n))).forEach((n) => {
+      const cur = plCur(c, k, n),
+        max = plMax(k, n);
+      if (cur == null) return;
+      const t = plEl("button", "pl-tile" + (playPop === n ? " sel" : ""));
+      t.type = "button";
+      t.append(plEl("span", "pl-tl", n));
+      t.append(plEl("b", "pl-tv" + (cur <= 0 && ["HP", "MP", "SAN"].includes(n) ? " warn" : ""), String(cur)));
+      t.append(plEl("small", null, max == null ? "" : "/" + max));
+      t.onclick = () => {
+        playPop = playPop === n ? null : n;
+        renderPlayHead(c, k);
+      };
+      row.append(t);
+    });
+    box.append(row);
+    // 数値を押すと、その場で ± を出す
+    if (playPop && plCur(c, k, playPop) != null) {
+      const pop = plEl("div", "pl-pop");
+      pop.append(plEl("b", "pl-pn", playPop));
+      [-5, -3, -1, 1, 3, 5].forEach((d) => pop.append(plBtn((d < 0 ? "−" : "＋") + Math.abs(d), "pl-chip pl-pb " + (d < 0 ? "m" : "p"), () => plExec(":" + playPop + (d < 0 ? "-" : "+") + Math.abs(d)))));
+      const cu = plBtn("…", "pl-chip pl-pb", plPopCustom);
+      cu.setAttribute("aria-label", "量を入力");
+      const un = plBtn("↶", "pl-chip pl-pb", () => plExec("undo"));
+      un.setAttribute("aria-label", "取り消し");
+      pop.append(cu, un);
+      box.append(pop);
+    }
+  }
+  const seg = plEl("div", "pl-seg");
+  [
+    ["dice", "ダイス"],
+    ["stat", "増減・表"],
+  ].forEach(([id, t]) => {
+    const b = plBtn(t, "pl-segb" + (playTab === id ? " on" : ""), () => plGoPage(id));
+    b.dataset.page = id;
+    seg.append(b);
   });
-  box.append(row);
+  box.append(seg);
+}
+async function plPopCustom() {
+  const n = playPop;
+  if (!n) return;
+  const v = await askDialog({ title: n + " を増減する", desc: "例：-3　＋2　-1d6 ナイフ　=5（理由は後ろに書けます）", value: "", okText: "実行" });
+  if (v === null) return;
+  const t = v.trim().replace(/^[－−ー]/, "-").replace(/^＋/, "+").replace(/^＝/, "=");
+  if (!t) return;
+  if (!/^[+\-=]/.test(t)) {
+    toast("先頭に − ＋ ＝ のどれかを付けてください");
+    return;
+  }
+  plExec(":" + n + t);
 }
 
 // ---------- 書き込み欄 ----------
+// 技能のロールの式（CCB<={目星}-10 / CCB<={POW}*5）を分けて読む
+var PL_SKRE = /^(CCB|CC)\s*(?:<=|<|=)?\s*\{([^{}]+)\}\s*(?:\*\s*(\d+))?\s*([+\-]\s*\d+)?$/i;
+function plSkillInput(v) {
+  let t;
+  try {
+    t = DiceEngine.normalize(v == null ? plId("plCmd").value : v).trim();
+  } catch (e) {
+    return null;
+  }
+  const m = t.match(PL_SKRE);
+  if (!m) return null;
+  return { mode: m[1].toUpperCase(), name: m[2].trim(), mul: m[3] || "", mod: m[4] ? Number(m[4].replace(/\s/g, "")) : 0 };
+}
+function plSameSkill(a, b) {
+  return !!(a && b && plNorm(a.name) === plNorm(b.name) && a.mul === b.mul);
+}
 function plSyncArmed() {
   const v = plId("plCmd").value.trim();
-  document.querySelectorAll("#playPalBody [data-cmd]").forEach((b) => b.classList.toggle("armed", v !== "" && b.dataset.cmd.trim() === v));
+  const cur = plSkillInput(v);
+  document.querySelectorAll("#plPageDice [data-cmd], #plPageStat [data-cmd]").forEach((b) => {
+    const cmd = b.dataset.cmd.trim();
+    const on = v !== "" && (cmd === v || (cur && plSameSkill(cur, plSkillInput(cmd))));
+    b.classList.toggle("armed", !!on);
+  });
 }
-// チャパレ：1回目は書き込み欄に入れる、同じものをもう1回押したら実行
+// チャパレ：1回目は書き込み欄に入れる、同じものをもう1回押したら実行（補正を付けたあとでも同じ技能なら実行）
 function plTap(cmd, caret) {
   const inp = plId("plCmd");
-  if (inp.value.trim() === cmd.trim() && caret == null) {
-    plSubmit();
-    return;
+  if (caret == null) {
+    const v = inp.value.trim();
+    if (v === cmd.trim() || plSameSkill(plSkillInput(v), plSkillInput(cmd))) {
+      plSubmit();
+      return;
+    }
   }
   inp.value = cmd;
   plSyncArmed();
+  plRenderCtx();
   if (caret != null) {
     inp.focus();
     inp.setSelectionRange(caret, caret);
@@ -460,6 +585,56 @@ function plAppend(txt) {
   const inp = plId("plCmd");
   inp.value = inp.value.replace(/\s+$/, "") + txt;
   plSyncArmed();
+  plRenderCtx();
+}
+// 補正を足す：技能の式なら、−10 のあとに ＋5 で −5 になる（式の末尾で計算する）
+function plAdjust(d) {
+  const inp = plId("plCmd");
+  const m = plSkillInput();
+  if (!m) {
+    plAppend((d > 0 ? "+" : "") + d);
+    return;
+  }
+  const nv = m.mod + d;
+  inp.value = m.mode + "<={" + m.name + "}" + (m.mul ? "*" + m.mul : "") + (nv ? (nv > 0 ? "+" : "") + nv : "");
+  plSyncArmed();
+  plRenderCtx();
+  plRenderSug();
+}
+// 書き込み欄の上：技能の式が入っているときだけ、補正と成長を出す
+function plRenderCtx() {
+  const box = plId("plCtx");
+  const m = plSkillInput();
+  const c = plRec();
+  box.innerHTML = "";
+  if (!m || !c) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const ra = plEl("div", "pl-ca"),
+    rb = plEl("div", "pl-cbr");
+  ra.append(plEl("span", "pl-cl", m.name + (m.mul ? "×" + m.mul : "") + (m.mod ? " " + (m.mod > 0 ? "＋" : "−") + Math.abs(m.mod) : "")));
+  [-20, -10, -5, 5, 10, 20].forEach((d) => rb.append(plBtn((d < 0 ? "−" : "＋") + Math.abs(d), "pl-chip sm pl-cb " + (d < 0 ? "m" : "p"), () => plAdjust(d))));
+  box.append(ra, rb);
+  const k = plCalc(c);
+  const sk = !m.mul && k ? k.skills.find((r) => r.val != null && plNorm(r.name) === plNorm(m.name)) : null;
+  if (sk) {
+    const sc = plSc(c);
+    const inG = sc.grow.includes(sk.name);
+    const g = plBtn(inG ? "成長候補 ✓" : "成長候補へ", "pl-chip sm pl-cg" + (inG ? " on" : ""), () => {
+      const i = sc.grow.indexOf(sk.name);
+      if (i >= 0) {
+        sc.grow.splice(i, 1);
+        delete sc.gr[sk.name];
+      } else sc.grow.push(sk.name);
+      plSave();
+      plRenderCtx();
+      if (playSheet) renderPlayPal(c, k);
+    });
+    const r = plBtn("成長ロール", "pl-chip sm pl-cg", () => plGrowthRoll(true, sk.name));
+    ra.append(g, r);
+  }
 }
 async function plSubmit() {
   const inp = plId("plCmd");
@@ -472,7 +647,14 @@ async function plSubmit() {
     toast("いま振っています。終わるまでお待ちください");
     return;
   }
-  await plExec(t);
+  const ok = await plExec(t);
+  // 実行できたら、書き込み欄はまっさらに（実行中に書き換えていたら、そのまま残す）
+  if (ok && inp.value.trim() === t) {
+    inp.value = "";
+    plSyncArmed();
+    plRenderCtx();
+    plRenderSug();
+  }
 }
 async function plExec(raw) {
   const c = plRec(),
@@ -487,6 +669,7 @@ async function plExec(raw) {
     else if (/^(?:undo|取消|取り消し|取りけし)$/i.test(t)) r = plUndoStat();
     else r = await plRoll(t, t);
     if (r !== false) plLearn(t);
+    return r !== false;
   } catch (e) {
     // 名前が分からないだけなら、エラーにせず「もしかして」を聞く
     let fixed = null;
@@ -495,6 +678,7 @@ async function plExec(raw) {
     } catch (e2) {}
     if (fixed) return plExec(fixed);
     plStrip({ cls: "err", label: "エラー", text: e.message || String(e) });
+    return false;
   }
 }
 function plLev(a, b) {
@@ -747,7 +931,8 @@ async function plRoll(cmd, label) {
       grow: grown,
     });
     plScrollEnd();
-    if (grown && playTab === "log") renderPlayPal(c, k);
+    if (grown && playSheet) renderPlayPal(c, k);
+    plRenderCtx();
   } catch (e) {
     if (e && e.name === "Cancelled") {
       plStrip({ cls: "empty", label: "中止しました" });
@@ -869,7 +1054,7 @@ async function plCmdSan(c, k, rest) {
   });
   plScrollEnd();
   renderPlayHead(c, k);
-  if (playTab === "stat") renderPlayPal(c, k);
+  renderPlayPal(c, k);
 }
 
 // ---------- ランダム表 ----------
@@ -1000,7 +1185,7 @@ function plLogItem(e) {
     const b = plBtn(on ? "★ お気に入り済み" : "☆ お気に入り", "pl-mini" + (on ? " on" : ""), () => {
       if (plFavToggle(fav)) {
         renderPlayLog(plRec());
-        if (playTab === "dice" || playTab === "stat") renderPlayPal(plRec(), plCalc(plRec()));
+        renderPlayPal(plRec(), plCalc(plRec()));
       }
     });
     acts.append(b);
@@ -1017,10 +1202,10 @@ function renderPlayLog(c) {
   const items = plLogScope(p).filter(plLogMatch);
   const filtering = playLogFilter !== "all" || playFind || playLogQ.trim();
   if (!items.length) {
-    box.append(plEl("p", "pl-hint pl-empty", filtering ? "条件に合うものがありません。ログのタブで絞り込みを変えられます。" : "ここにこれまでの結果が溜まっていきます。下の欄に式を書いて「送信」、またはチャパレを押してみてください。"));
+    box.append(plEl("p", "pl-hint pl-empty", filtering ? "条件に合うものがありません。上の「絞り込み・検索」で変えられます。" : "ここにこれまでの結果が溜まっていきます。下の欄に式を書いて「送信」、または技能のボタンを押してみてください。"));
     return;
   }
-  if (filtering) box.append(plEl("p", "pl-hint pl-filt", "絞り込み中：" + items.length + "件（ログのタブで解除できます）"));
+  if (filtering) box.append(plEl("p", "pl-hint pl-filt", "絞り込み中：" + items.length + "件（上の「絞り込み・検索」で解除できます）"));
   if (!playScAll) {
     items.slice(-250).forEach((e) => box.append(plLogItem(e)));
     return;
@@ -1291,50 +1476,51 @@ function plChip(label, cmd, cls, caret) {
   b.dataset.cmd = cmd;
   return b;
 }
+// 中身の入れ替え（スクロール位置は保つ）
+function plFill(id, fn, c, k) {
+  const el = plId(id),
+    st = el.scrollTop;
+  el.innerHTML = "";
+  fn(el, c, k);
+  el.scrollTop = st;
+}
+// 左右のページ、ログの引き出しの上の道具、設定を、まとめて描き直す
 function renderPlayPal(c, k) {
-  const S = plSet();
-  // 「ログ」タブでは、ログ一覧を広く見せるため、チャパレは初めは閉じておく（この状態は保存しない）
-  S.palClosed = playTab === "log" ? !playLogPalOpen : S.palClosed;
-  const togglePal = () => {
-    if (playTab === "log") playLogPalOpen = !playLogPalOpen;
-    else plSetSave({ palClosed: !plSet().palClosed });
-    renderPlayPal(c, k);
-  };
-  const head = plId("playPalHead"),
-    body = plId("playPalBody");
-  head.innerHTML = "";
-  head.classList.toggle("closed", S.palClosed);
-  head.onclick = (e) => {
-    if (e.target.closest("button")) return;
-    togglePal();
-  };
-  head.append(plEl("span", "pl-pt", (S.palClosed ? "▶ " : "▼ ") + PL_TITLES[playTab] + (playTab === "stat" ? "：" + playSel : "")));
-  if (playTab === "dice")
-    head.append(
-      plBtn("⚙ 設定", "pl-mini", () => {
-        // 閉じていたら、開いて設定を出す。設定が出ているときに押したら、元に戻す
-        const wasClosed = plSet().palClosed;
-        playPanel = !wasClosed && playPanel === "set" ? "main" : "set";
-        if (wasClosed) plSetSave({ palClosed: false });
-        renderPlayPal(c, k);
-      }),
-    );
-  head.append(
-    plBtn(S.palClosed ? "▶ 開く" : "▼ 閉じる", "pl-mini pl-tg" + (S.palClosed ? "" : " open"), togglePal),
-  );
-  body.innerHTML = "";
-  body.classList.toggle("hidden", S.palClosed);
-  body.classList.toggle("tall", (playTab === "tbl" && playPanel === "edit") || playTab === "log");
-  if (S.palClosed) return;
-  if (playTab === "dice") (playPanel === "set" ? plPalSettings : plPalDice)(body, c, k);
-  else if (playTab === "stat") plPalStat(body, c, k);
-  else if (playTab === "tbl") (playPanel === "edit" ? plPalTblEdit : plPalTbl)(body, c, k);
-  else plPalLog(body, c, k);
+  if (!c) {
+    c = plRec();
+    if (!c) return;
+  }
+  if (!k) k = plCalc(c);
+  plFill("plPageDice", plPalDice, c, k);
+  plFill("plPageStat", playPanel === "edit" ? plPalTblEdit : plPalRight, c, k);
+  if (playSheet) {
+    const sh = plId("playSheet"),
+      st = sh.scrollTop;
+    const tb = plId("playSheetTools");
+    tb.innerHTML = "";
+    const head = plEl("div", "pl-shead");
+    head.append(plEl("b", null, "📖 " + plSc(c).name), plEl("small", null, "ログ " + plLogScope(plData(c)).length + "件"), plBtn("▼ 閉じる", "pl-mini pl-tg open", () => plToggleSheet(false)));
+    tb.append(head);
+    plPalLog(tb, c, k);
+    sh.scrollTop = st;
+  }
+  if (playSetOpen) {
+    const sb = plId("playSetBox");
+    sb.innerHTML = "";
+    plPalSettings(sb);
+  }
   plSyncArmed();
+}
+// 右のページ：増減 → ランダム表
+function plPalRight(body, c, k) {
+  plPalStat(body, c, k);
+  const d = plDet("ランダム表（発狂表など）", "tb", true);
+  plPalTbl(d, c, k);
+  body.append(d);
 }
 function plPalDice(body, c, k) {
   // 道具の行は1行（横にスライドできる）。技能のボタンを一番目立つ場所に置く
-  const tool = plEl("div", "pl-tool");
+  const tool = plEl("div", "pl-tool wrap");
   tool.append(
     plBtn(rollMode === "CCB" ? "CCB 6版" : "CC 7版", "pl-chip sm on", () => {
       rollMode = rollMode === "CCB" ? "CC" : "CCB";
@@ -1346,8 +1532,7 @@ function plPalDice(body, c, k) {
     }),
     plChip("対抗", "RES()", "sm", 4),
   );
-  ["-20", "-10", "-5", "+5", "+10", "+20"].forEach((t) => tool.append(plBtn(t.replace("-", "−").replace("+", "＋"), "pl-chip sm", () => plAppend(t))));
-  tool.append(plBtn("★", "pl-chip sm", () => plFavAdd()));
+  tool.append(plBtn("★ いまの式を登録", "pl-chip sm", () => plFavAdd()));
   tool.lastChild.setAttribute("aria-label", "いまの式をお気に入りに登録");
   body.append(tool);
   const q = plEl("input", "pl-q");
@@ -1442,10 +1627,16 @@ function plPalDice(body, c, k) {
     d.append(r);
     body.append(d);
   }
-  body.append(plEl("p", "pl-hint", "書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n欄に入力すると、技能名などを予測して上に出します（ひらがなでもOK）。"));
+  body.append(plEl("p", "pl-hint", "技能を1回押す＝下の欄に入る（補正と成長が出ます）。もう1回押す＝振る。振ったら欄は空になります。\n書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n右へスワイプで「増減・表」。"));
 }
 function plPalSettings(body) {
   const s = plSet();
+  const hd = plEl("div", "pl-shead");
+  hd.append(plEl("b", null, "⚙ 設定"), plBtn("▼ 閉じる", "pl-mini pl-tg open", () => {
+    playSetOpen = false;
+    plRender();
+  }));
+  body.append(hd);
   const l1 = plEl("label", "pl-lab");
   l1.append(plEl("span", null, "近似にする個数（これを超えたら近似で振る）"));
   const sel = plEl("select");
@@ -1476,12 +1667,6 @@ function plPalSettings(body) {
   mk("どうしても正確に振る（1億個を超えても。とても時間がかかります）", "hardExact");
   mk("増減のたびに「:HP-3」をコピーする（ココフォリアに貼る用）", "autoCopy");
   body.append(plEl("p", "pl-hint", "1億個までは小分けで正確に振り、進み具合と中止ボタンを出します。近似で振った結果には「近似」と出ます。"));
-  body.append(
-    plBtn("← 戻る", "pl-chip", () => {
-      playPanel = "main";
-      renderPlayPal(plRec(), plCalc(plRec()));
-    }),
-  );
 }
 function plFavAdd() {
   const v = plId("plCmd").value.trim();
@@ -1508,7 +1693,7 @@ function plPalStat(body, c, k) {
   if (bases[playSel] == null) playSel = main[0] || all[0] || "HP";
   // ステータスは全部ここに並べる（折りたたみ可）。押すと対象になる
   const d = plEl("div", "pl-selrow");
-  const r0 = plEl("div", "pl-tool");
+  const r0 = plEl("div", "pl-tool wrap");
   main.concat(all.filter((n) => !main.includes(n))).forEach((n) => {
     const cur = plCur(c, k, n);
     r0.append(
@@ -1577,7 +1762,8 @@ function plPalStat(body, c, k) {
   dF.append(rF);
   body.append(dF);
   const day = p.san.start != null ? p.san.lost : 0;
-  body.append(plEl("p", "pl-hint", "欄への書き方：:HP-3 ナイフ　:幸運=5　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
+  const dEtc = plDet("その他（1日の区切り・現在値のリセット）", "etc", false);
+  dEtc.append(plEl("p", "pl-hint", "欄への書き方：:HP-3 ナイフ　:幸運=5　SANC 1/1d6\n今日のSAN減少：" + day + (p.san.start != null ? "（開始時SAN " + p.san.start + "）" : "")));
   const r2 = plEl("div", "pl-row");
   r2.append(
     plBtn("1日の区切り", "pl-chip sm", () => {
@@ -1594,7 +1780,8 @@ function plPalStat(body, c, k) {
       toast("キャラシの値に合わせました");
     }),
   );
-  body.append(r2);
+  dEtc.append(r2);
+  body.append(dEtc);
 }
 function plPalTbl(body, c, k) {
   const tbls = plTables();
@@ -1675,7 +1862,7 @@ function plPalLog(body, c, k) {
     plScrollEnd();
   };
   // シナリオ
-  const ds = plDet("シナリオ（ログを分ける）", "sc", true);
+  const ds = plDet("シナリオ（ログを分ける）", "sc", false);
   const sr = plEl("div", "pl-chips");
   p.sc.forEach((s) => {
     const n = p.log.filter((e) => plEntrySc(e, p) === s.id).length;
@@ -1727,7 +1914,7 @@ function plPalLog(body, c, k) {
   ds.append(sr2);
   body.append(ds);
   // 絞り込み・検索
-  const df = plDet("絞り込み・検索", "fd", true);
+  const df = plDet("絞り込み・検索", "fd", false);
   const f = plEl("div", "pl-row");
   [
     ["all", "すべて"],
@@ -1782,7 +1969,7 @@ function plPalLog(body, c, k) {
   df.append(q);
   body.append(df);
   // 成長
-  const dg = plDet("成長の候補（このシナリオで成功した技能）", "gr", true);
+  const dg = plDet("成長の候補（このシナリオで成功した技能）", "gr", false);
   const sc = plSc(c);
   const g = plEl("div", "pl-chips");
   sc.grow.forEach((n, i) => {
@@ -1832,11 +2019,12 @@ function plPalLog(body, c, k) {
   body.append(dop);
 }
 // 成長ロール：候補の技能を、いまの技能値で振る。1d100が技能値より大きければ成功、1d10上がる
-async function plGrowthRoll(again) {
+async function plGrowthRoll(again, only) {
   const c = plRec(),
     k = plCalc(c),
     sc = plSc(c);
-  const names = sc.grow.filter((n) => again || !sc.gr[n]);
+  if (only && !sc.grow.includes(only)) sc.grow.push(only);
+  const names = only ? [only] : sc.grow.filter((n) => again || !sc.gr[n]);
   if (!names.length) return;
   for (const n of names) {
     const sk = k && k.skills.find((s) => s.name === n);
@@ -1856,6 +2044,7 @@ async function plGrowthRoll(again) {
   }
   plSave();
   renderPlayPal(c, k);
+  plRenderCtx();
 }
 // 成長記録へ：成功した技能（候補）と、ステータスの増減の合計を、「未反映」の下書きとして成長記録に入れる
 function plSendGrowthEntry(c, scenario) {
