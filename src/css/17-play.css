@@ -1093,3 +1093,6 @@ body.play-mode #playDock {
 .pl-chips.grid > .pl-chip.skill {
   min-height: 42px;
 }
+.pl-chip.skill b.chg {
+  color: #7dd6ff;
+}

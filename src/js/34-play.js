@@ -217,7 +217,21 @@ function plCalc(c) {
   }
 }
 // 増減できる名前→もとの数値。能力値・基本ステータス（HP/MP/SAN/幸運/アイデアなど）・追加ステータス。技能は含めない
+// 増減できる名前（技能の成功値も含む）
 function plBases(k) {
+  const o = plBasesNoSk(k);
+  if (k)
+    k.skills.forEach((r) => {
+      if (r.val != null && o[r.name] == null) o[r.name] = r.val;
+    });
+  return o;
+}
+// 技能だけの名前（能力値・基本ステータス・追加ステータスと同じ名前は除く）
+function plSkillOnly(k) {
+  const no = plBasesNoSk(k);
+  return (k ? k.skills : []).filter((r) => r.val != null && no[r.name] == null).map((r) => r.name);
+}
+function plBasesNoSk(k) {
   const o = {};
   if (!k) return o;
   Object.keys(k.ctx).forEach((n) => {
@@ -768,7 +782,7 @@ function plApply(c, k, n, d, why) {
     }
     p.san.lost += -d;
   }
-  plPush(c, { k: "stat", n, d, from, to, why: why || "" });
+  plPush(c, { k: "stat", n, d, from, to, why: why || "", sk: plSkillOnly(k).includes(n) });
   const mx = plMax(k, n);
   if (to <= 0 && (n === "HP" || n === "MP" || n === "SAN")) toast(n + " が " + to + " になりました");
   else if (mx != null && to > mx) toast(n + " が最大値（" + mx + "）を超えています");
@@ -806,7 +820,7 @@ async function plCmdStat(c, k, t) {
   });
   plScrollEnd();
   renderPlayHead(c, k);
-  if (playTab === "stat") renderPlayPal(c, k);
+  renderPlayPal(c, k);
 }
 function plUndoStat() {
   const c = plRec(),
@@ -1356,7 +1370,10 @@ function plPalDice(body, c, k) {
     if (!rows.length) sk.append(plEl("span", "pl-hint", f ? "見つかりません" : "判定できる技能がありません（技能欄に数値を入れてください）"));
     rows.forEach((r) => {
       const b = plChip("", rollMode + "<={" + r.name + "}", "skill");
-      b.append(plEl("span", null, r.name), plEl("b", null, String(r.val)));
+      const cv = plCur(c, k, r.name);
+      const vb = plEl("b", cv !== r.val ? "chg" : null, String(cv == null ? r.val : cv));
+      if (cv !== r.val) vb.title = "シートの値 " + r.val;
+      b.append(plEl("span", null, r.name), vb);
       sk.append(b);
     });
     plSyncArmed();
@@ -1485,7 +1502,8 @@ function plFavAdd() {
 function plPalStat(body, c, k) {
   const bases = plBases(k);
   const p = plData(c);
-  const all = Object.keys(bases);
+  const skOnly = plSkillOnly(k);
+  const all = Object.keys(bases).filter((n) => !skOnly.includes(n));
   const main = ["HP", "MP", "SAN"].filter((n) => bases[n] != null);
   if (bases[playSel] == null) playSel = main[0] || all[0] || "HP";
   // ステータスは全部ここに並べる（折りたたみ可）。押すと対象になる
@@ -1517,6 +1535,22 @@ function plPalStat(body, c, k) {
   }
   d.append(pinRow);
   body.append(d);
+  if (skOnly.length) {
+    const ds = plDet("技能の成功値（押して選ぶ）", "stsk", skOnly.includes(playSel));
+    const rs = plEl("div", "pl-chips");
+    skOnly.forEach((n) => {
+      const cur = plCur(c, k, n);
+      rs.append(
+        plBtn(n + " " + cur + (p.pins.includes(n) ? " 📌" : ""), "pl-chip sm" + (playSel === n ? " on" : ""), () => {
+          playSel = n;
+          renderPlayHead(c, k);
+          renderPlayPal(c, k);
+        }),
+      );
+    });
+    ds.append(rs);
+    body.append(ds);
+  }
   const amts = ["1", "2", "3", "5", "1d3", "1d6", "2d6"];
   [
     ["−", "-"],
@@ -1806,7 +1840,7 @@ async function plGrowthRoll(again) {
   if (!names.length) return;
   for (const n of names) {
     const sk = k && k.skills.find((s) => s.name === n);
-    const val = sk && sk.val != null ? sk.val : null;
+    const val = sk && sk.val != null ? plCur(c, k, n) : null;
     if (val == null) {
       toast("「" + n + "」の技能値が分かりません");
       continue;
@@ -1839,7 +1873,7 @@ function plSendGrowthEntry(c, scenario) {
   const since = sc.sent || "";
   const net = {};
   p.log.forEach((e) => {
-    if (e.k === "stat" && plEntrySc(e, p) === sc.id && String(e.t) > since) net[e.n] = (net[e.n] || 0) + e.d;
+    if (e.k === "stat" && !e.sk && plEntrySc(e, p) === sc.id && String(e.t) > since) net[e.n] = (net[e.n] || 0) + e.d;
   });
   Object.keys(net).forEach((n) => {
     if (net[n] !== 0) growth.push({ skill: n, amount: (net[n] > 0 ? "+" : "") + net[n] });
@@ -1870,7 +1904,7 @@ async function plSendGrowth() {
   const c = plRec();
   const p = plData(c);
   const sc = plSc(c);
-  const hasStat = p.log.some((e) => e.k === "stat" && plEntrySc(e, p) === sc.id && String(e.t) > (sc.sent || ""));
+  const hasStat = p.log.some((e) => e.k === "stat" && !e.sk && plEntrySc(e, p) === sc.id && String(e.t) > (sc.sent || ""));
   if (!sc.grow.length && !hasStat) {
     toast("送るものがありません（このシナリオで成功した技能も、増減もまだありません）");
     return;
