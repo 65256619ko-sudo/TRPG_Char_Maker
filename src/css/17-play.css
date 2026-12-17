@@ -1367,3 +1367,101 @@ body.kb-on .pl-seg {
   margin: 0;
   border-radius: 0;
 }
+
+/* ===== マクロ（12/17） ===== */
+.pl-seg .pl-segb {
+  padding: 0 4px;
+}
+#plMacroBar {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 5px 10px 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: #ffd27a;
+}
+#plMacroBar.hidden {
+  display: none;
+}
+#plMacroBar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#plMacroBar > .pl-cancel {
+  min-height: 34px;
+  padding: 0 16px;
+}
+.pl-mrow {
+  display: flex;
+  gap: 6px;
+  margin: 5px 0;
+}
+.pl-mgo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: #1c2a41;
+  border: 1px solid #3b5176;
+  color: #eaf1ff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+}
+.pl-mgo b {
+  font-size: 0.98rem;
+}
+.pl-mgo small {
+  color: #9fb3c8;
+  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pl-med {
+  flex: none;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 12px;
+}
+.pl-mta {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 200px;
+  margin: 4px 0;
+  padding: 8px 10px;
+  font: 0.92rem/1.5 ui-monospace, monospace;
+  border-radius: 10px;
+  background: #0f1622;
+  color: #e8eef9;
+  border: 1px solid #34486a;
+  resize: vertical;
+  tab-size: 2;
+}
+.pl-mst {
+  margin: 2px 0 6px;
+  color: #8fd8a8;
+}
+.pl-mst.bad {
+  color: #ff9aa4;
+}
+.pl-mhelp {
+  line-height: 1.6;
+  user-select: text;
+}
+.pl-li.memo {
+  border-left-color: #d8c06a;
+}
+.pl-mg > summary b {
+  font-weight: 700;
+}

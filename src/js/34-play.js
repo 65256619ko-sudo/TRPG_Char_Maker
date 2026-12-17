@@ -5,7 +5,7 @@
 // 注意：このファイルは起動処理より後ろに置かれる。トップレベルの const / let は使わない（var を使う）。
 var playId = null; // いま開いているキャラクターのid
 var playFrom = "home"; // 戻り先："home" / "viewer"
-var playTab = "dice"; // 見えているページ："dice"（左）/ "stat"（右）
+var playTab = "dice"; // 見えているページ："dice"（左）/ "stat"（中）/ "macro"（右）
 var playSel = "HP"; // 増減チャパレの対象
 var playBusy = null; // 振っている間の AbortController
 var playBuilt = false;
@@ -19,6 +19,8 @@ var playQ = "";
 var playSheet = false; // 下から引き出すログが開いているか（保存しない）
 var playSetOpen = false; // ⚙設定が開いているか
 var playPop = null; // ヘッダーの数値を押して出した「±」の対象
+var plMc = null; // 動いているマクロ（35-play-macro.js）
+var plLast = null; // 直前のロール・増減・表の結果（マクロが読む）
 var PL_FAV = "trpg_play_favs_v1",
   PL_TBL = "trpg_play_tables_v1",
   PL_SET = "trpg_play_set_v1",
@@ -283,6 +285,10 @@ function plPush(c, entry) {
   const p = plData(c);
   entry.t = new Date().toISOString();
   entry.sc = p.scId;
+  if (plMc) {
+    entry.mc = plMc.id; // マクロの実行は、ログの中で1つにまとめる
+    entry.mn = plMc.name;
+  }
   p.log.push(entry);
   if (p.log.length > 600) p.log.splice(0, p.log.length - 600);
   plSave();
@@ -304,6 +310,7 @@ function playOpen(id) {
   playSheet = false;
   playSetOpen = false;
   playPop = null;
+  playMacroDraft = null;
   playScAll = false;
   plId("plCmd").value = "";
   plRender();
@@ -365,7 +372,8 @@ function plBuild() {
       if (Date.now() < plPageLock) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        const t = sw.clientWidth && Math.round(sw.scrollLeft / sw.clientWidth) >= 1 ? "stat" : "dice";
+        const i = sw.clientWidth ? Math.round(sw.scrollLeft / sw.clientWidth) : 0;
+        const t = ["dice", "stat", "macro"][Math.max(0, Math.min(2, i))];
         if (t !== playTab) {
           playTab = t;
           plSyncSeg();
@@ -405,7 +413,7 @@ function plGoPage(t) {
   playTab = t;
   const sw = plId("playSwipe");
   plPageLock = Date.now() + 500;
-  sw.scrollTo({ left: t === "stat" ? sw.clientWidth : 0, behavior: "smooth" });
+  sw.scrollTo({ left: ["dice", "stat", "macro"].indexOf(t) * sw.clientWidth, behavior: "smooth" });
   plSyncSeg();
 }
 function plSyncSeg() {
@@ -516,6 +524,7 @@ function renderPlayHead(c, k) {
   [
     ["dice", "ダイス"],
     ["stat", "増減・表"],
+    ["macro", "マクロ"],
   ].forEach(([id, t]) => {
     const b = plBtn(t, "pl-segb" + (playTab === id ? " on" : ""), () => plGoPage(id));
     b.dataset.page = id;
@@ -647,6 +656,10 @@ async function plSubmit() {
     toast("いま振っています。終わるまでお待ちください");
     return;
   }
+  if (plMc) {
+    toast("マクロの実行中です。「中止」で止められます");
+    return;
+  }
   const ok = await plExec(t);
   // 実行できたら、書き込み欄はまっさらに（実行中に書き換えていたら、そのまま残す）
   if (ok && inp.value.trim() === t) {
@@ -667,6 +680,7 @@ async function plExec(raw) {
     else if ((m = t.match(/^(?:SANC|SANチェック|SAN\s*チェック)\s*(.*)$/i))) r = await plCmdSan(c, k, m[1]);
     else if ((m = t.match(/^(?:表|table|tbl)\s+(.+)$/i))) r = await plCmdTable(c, k, m[1].trim());
     else if (/^(?:undo|取消|取り消し|取りけし)$/i.test(t)) r = plUndoStat();
+    else if (t[0] === "@") r = await plMacroCall(t);
     else r = await plRoll(t, t);
     if (r !== false) plLearn(t);
     return r !== false;
@@ -908,6 +922,12 @@ async function plRoll(cmd, label) {
     );
     const o = plShowResult(res, label);
     const r0 = res.rows[0];
+    plLast = {
+      kind: "roll",
+      total: res.rows.length === 1 ? (r0.roll != null && r0.judge ? r0.roll : r0.total) : res.summary ? res.summary.sum : r0.total,
+      judge: res.rows.length === 1 && r0.judge ? r0.judge : null,
+      okCount: res.summary && res.summary.ok != null ? res.summary.ok : null,
+    };
     // 成功した技能は、このシナリオの成長の候補に入れる（{技能名} で判定したときだけ）
     let grown = null;
     const gm = cmd.match(/^\s*(?:CCB|CC)\s*(?:<=|<|=)?\s*\{([^{}]+)\}/i);
@@ -968,6 +988,7 @@ function plApply(c, k, n, d, why) {
     p.san.lost += -d;
   }
   plPush(c, { k: "stat", n, d, from, to, why: why || "", sk: plSkillOnly(k).includes(n) });
+  plLast = { kind: "stat", n, d, to };
   const mx = plMax(k, n);
   if (to <= 0 && (n === "HP" || n === "MP" || n === "SAN")) toast(n + " が " + to + " になりました");
   else if (mx != null && to > mx) toast(n + " が最大値（" + mx + "）を超えています");
@@ -1039,6 +1060,7 @@ async function plCmdSan(c, k, rest) {
   const amount = Number(loss.rows[0].total);
   plPush(c, { k: "roll", in: "SANチェック（SAN " + cur + "）", text: chk.bcdice, rank: row.judge.rank, rl: row.judge.label, flash: row.judge.flash });
   const r = plApply(c, k, "SAN", -amount, "SANチェック " + m[1] + "/" + m[2] + "（" + row.roll + "/" + cur + " " + row.judge.label + "→" + used + "＝" + amount + "）");
+  plLast = { kind: "san", total: row.roll, judge: row.judge, delta: -amount };
   const msgs = [];
   if (amount >= 5) msgs.push("1回で5以上減少：アイデアロールに成功すると一時的狂気の目安");
   const lim = Math.floor((p.san.start == null ? r.from : p.san.start) / 5);
@@ -1079,6 +1101,7 @@ async function plCmdTable(c, k, name) {
   const idx = Math.floor(Math.random() * t.rows.length);
   const txt = await plTableText(t.rows[idx], plCtx(c, k));
   const head = "［" + (idx + 1) + "/" + t.rows.length + "］ " + txt;
+  plLast = { kind: "tbl", text: txt, idx: idx + 1 };
   plStrip({ cls: "tbl", label: t.name, badge: idx + 1 + "/" + t.rows.length, text: txt, copy: t.name + " " + head });
   plPush(c, { k: "tbl", in: "表：" + t.name, text: head });
   plScrollEnd();
@@ -1128,7 +1151,7 @@ function plLogMatch(e) {
   if (!plFindMatch(e)) return false;
   const q = playLogQ.trim();
   if (q) {
-    const hay = DiceEngine.normalize([e.in, e.text, e.why, e.n, e.rl, e.grow].join(" ")).toLowerCase();
+    const hay = DiceEngine.normalize([e.in, e.text, e.why, e.n, e.rl, e.grow, e.mn].join(" ")).toLowerCase();
     return q
       .split(/\s+/)
       .every((w) => hay.includes(DiceEngine.normalize(w).toLowerCase()));
@@ -1194,6 +1217,37 @@ function plLogItem(e) {
   r.append(acts);
   return r;
 }
+// ログの並び：マクロの実行（同じ mc）は、折りたたみ1つにまとめる。いちばん新しいものは開いておく
+function plLogNodes(items) {
+  const out = [];
+  let grp = null,
+    gid = null;
+  items.forEach((e) => {
+    if (e.mc) {
+      if (gid !== e.mc) {
+        gid = e.mc;
+        grp = plEl("details", "pl-grp pl-mg");
+        grp._name = e.mn || "";
+        grp._n = 0;
+        out.push(grp);
+      }
+      grp.append(plLogItem(e));
+      grp._n++;
+    } else {
+      gid = null;
+      out.push(plLogItem(e));
+    }
+  });
+  out.forEach((n, i) => {
+    if (!n._name && n._name !== "") return;
+    if (n.tagName !== "DETAILS") return;
+    const sm = plEl("summary");
+    sm.append(plEl("b", null, "▶ マクロ：" + n._name), plEl("small", null, "　" + n._n + "件"));
+    n.prepend(sm);
+    n.open = i === out.length - 1;
+  });
+  return out;
+}
 function renderPlayLog(c) {
   if (!c) return;
   const p = plData(c);
@@ -1207,7 +1261,7 @@ function renderPlayLog(c) {
   }
   if (filtering) box.append(plEl("p", "pl-hint pl-filt", "絞り込み中：" + items.length + "件（上の「絞り込み・検索」で解除できます）"));
   if (!playScAll) {
-    items.slice(-250).forEach((e) => box.append(plLogItem(e)));
+    plLogNodes(items.slice(-250)).forEach((n) => box.append(n));
     return;
   }
   // 全シナリオ：シナリオごとに折りたたみ
@@ -1219,7 +1273,7 @@ function renderPlayLog(c) {
     const sm = plEl("summary");
     sm.append(plEl("b", null, "📖 " + s.name), plEl("small", null, "　" + its.length + "件"));
     d.append(sm);
-    its.slice(-250).forEach((e) => d.append(plLogItem(e)));
+    plLogNodes(its.slice(-250)).forEach((n) => d.append(n));
     box.append(d);
   });
 }
@@ -1329,6 +1383,15 @@ function plSuggest() {
     return out.sort((a, b) => b.score - a.score).slice(0, 8);
   }
   let m;
+  // 1.5) @マクロ名
+  if ((m = head.match(/^\s*[@＠]\s*(\S*)$/))) {
+    const q = plNorm(m[1]);
+    plMacros().forEach((mac) => {
+      const s2 = q ? plMatch(q, [plNorm(mac.name)]) : 50;
+      if (s2 > 0) add("@" + mac.name, "マクロ", setText("@" + mac.name + " "), s2);
+    });
+    return out.sort((a, b) => b.score - a.score).slice(0, 8);
+  }
   // 2) :名前 ／ :名前± の量
   if ((m = head.match(/^(\s*[:：]\s*)([^\s+\-=＋－＝]*)$/))) {
     const q = plNorm(m[2]);
@@ -1493,6 +1556,7 @@ function renderPlayPal(c, k) {
   if (!k) k = plCalc(c);
   plFill("plPageDice", plPalDice, c, k);
   plFill("plPageStat", playPanel === "edit" ? plPalTblEdit : plPalRight, c, k);
+  plFill("plPageMacro", plPalMacro, c, k);
   if (playSheet) {
     const sh = plId("playSheet"),
       st = sh.scrollTop;
@@ -1589,6 +1653,7 @@ function plPalDice(body, c, k) {
     d3.append(r);
     body.append(d3);
   }
+  plMacroChips(body);
   const f = plGet(PL_FAV, []) || [];
   const d4 = plDet("お気に入りの式", "fv", true);
   const fr = plEl("div", "pl-chips");
