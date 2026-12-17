@@ -131,6 +131,8 @@
   display: grid;
   gap: 8px;
   margin: 10px 0;
+  max-height: 55vh;
+  overflow-y: auto;
 }
 .sa-list button {
   text-align: left;

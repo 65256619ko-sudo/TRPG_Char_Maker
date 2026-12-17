@@ -27,13 +27,19 @@ function plMacroErr(n, msg) {
   e.line = n;
   return e;
 }
-function plMacroParse(body) {
+// opt.comments が真なら、# の行も {t:"comment"} の手順として残す（ブロック編集用）
+function plMacroParse(body, opt) {
+  const keepC = !!(opt && opt.comments);
   const L = [];
   String(body == null ? "" : body)
     .split(/\r?\n/)
     .forEach((raw, i) => {
       const s = raw.trim();
-      if (!s || /^(?:#|＃|\/\/|※)/.test(s)) return;
+      if (!s) return;
+      if (/^(?:#|＃|\/\/|※)/.test(s)) {
+        if (keepC) L.push({ s, n: i + 1, c: true });
+        return;
+      }
       L.push({ s, n: i + 1 });
     });
   let pos = 0;
@@ -42,6 +48,11 @@ function plMacroParse(body) {
     const out = [];
     while (pos < L.length) {
       const { s, n } = L[pos];
+      if (L[pos].c) {
+        pos++;
+        out.push({ t: "comment", n, text: s.replace(/^(?:#|＃|\/\/|※)\s*/, "") });
+        continue;
+      }
       if (PLM_END.test(s)) {
         if (!stop) throw plMacroErr(n, "「ここまで」が多すぎます");
         return out;
@@ -739,6 +750,16 @@ function plMacroHelp() {
     "【呼び方】ボタン、または書き込み欄に @名前 （引数は @名前 5 拳銃 → {引数1} {引数2}）。",
   ].join("\n");
 }
+function plBlkHelp() {
+  return [
+    "【ブロックの置き方】いちばん下の「＋ ブロックを追加」で種類を選ぶ。上から順に動きます。",
+    "【ブロックの操作】ブロックの左の ⠿ を押すと、↑ ↓（並べ替え）・複製・切る・消す・下に追加が出ます。",
+    "【別の場所へ移す】「切る」→ 移したい場所の「貼り付け」。「もし」「繰り返す」の中にも入れられます。",
+    "【変数を入れる】入力欄の右の { } を押すと、変数・ステータス・技能を選んで {名前} の形で入れられます。",
+    "【分けて考える】「もし」は、条件を行で足せます（かつ／または）。「それ以外もし」「それ以外」は「もし」の中の＋で足します。",
+    "【コード】上の「コード」で、文章の形が見られます（コピーして友達に渡せます）。「コードを取り込む」で貼り付けた文章をブロックにできます。",
+  ].join("\n");
+}
 
 // ---------- 画面：マクロのページ ----------
 function plMacroNewId() {
@@ -773,7 +794,11 @@ function plPalMacro(body, c, k) {
   const top = plEl("div", "pl-row");
   top.append(
     plBtn("＋ 新しいマクロ", "pl-chip primary", () => {
-      playMacroDraft = { id: plMacroNewId(), name: "", body: '# このマクロでやること\n振る 1d100\n', isNew: true };
+      playMacroDraft = { id: plMacroNewId(), name: "", body: "", isNew: true, mode: "block" };
+      renderPlayPal(plRec(), plCalc(plRec()));
+    }),
+    plBtn("コードを取り込む", "pl-chip", () => {
+      playMacroDraft = { id: plMacroNewId(), name: "", body: "", isNew: true, mode: "code", paste: true };
       renderPlayPal(plRec(), plCalc(plRec()));
     }),
   );
@@ -786,7 +811,7 @@ function plPalMacro(body, c, k) {
     const ds = plMacroDesc(m.body);
     if (ds) go.append(plEl("small", null, ds));
     const ed = plBtn("✎", "pl-chip pl-med", () => {
-      playMacroDraft = { id: m.id, name: m.name, body: m.body, isNew: false };
+      playMacroDraft = { id: m.id, name: m.name, body: m.body, isNew: false, mode: "block" };
       renderPlayPal(plRec(), plCalc(plRec()));
     });
     ed.setAttribute("aria-label", m.name + "を編集");
@@ -808,114 +833,10 @@ function plPalMacro(body, c, k) {
   );
   sd.append(sr);
   body.append(sd);
-  const hd = plDet("書き方の早見表", "mhelp", false);
+  const hb = plDet("ブロックの使い方", "mblkhelp", false);
+  hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
+  body.append(hb);
+  const hd = plDet("コードの書き方（早見表）", "mhelp", false);
   hd.append(plEl("p", "pl-hint pl-mhelp", plMacroHelp()));
   body.append(hd);
-}
-function plPalMacroEdit(body) {
-  const dr = playMacroDraft;
-  const back = () => {
-    playMacroDraft = null;
-    renderPlayPal(plRec(), plCalc(plRec()));
-  };
-  const hd = plEl("div", "pl-row");
-  hd.append(plBtn("← 一覧へ", "pl-chip sm", back), plEl("b", null, dr.isNew ? "新しいマクロ" : "マクロを編集"));
-  body.append(hd);
-  const nm = plEl("input", "pl-q");
-  nm.value = dr.name;
-  nm.placeholder = "マクロの名前（@名前 で呼べます）";
-  nm.setAttribute("aria-label", "マクロの名前");
-  nm.oninput = () => {
-    dr.name = nm.value;
-  };
-  body.append(nm);
-  const ta = plEl("textarea", "pl-mta");
-  ta.value = dr.body;
-  ta.rows = 11;
-  ta.spellcheck = false;
-  ta.autocapitalize = "off";
-  ta.setAttribute("aria-label", "マクロの手順");
-  const st = plEl("p", "pl-hint pl-mst");
-  const check = () => {
-    try {
-      const n = plMacroParse(ta.value).length;
-      st.textContent = "✓ 書き方は大丈夫です（最上位の手順 " + n + "）";
-      st.classList.remove("bad");
-    } catch (e) {
-      st.textContent = "× " + e.message;
-      st.classList.add("bad");
-    }
-  };
-  ta.oninput = () => {
-    dr.body = ta.value;
-    check();
-  };
-  body.append(ta, st);
-  check();
-  // 部品を、いまのカーソルの位置に差し込む
-  const parts = plEl("div", "pl-chips");
-  PLM_PARTS.forEach(([lab, sn]) =>
-    parts.append(
-      plBtn(lab, "pl-chip sm", () => {
-        const s0 = ta.selectionStart == null ? ta.value.length : ta.selectionStart,
-          e0 = ta.selectionEnd == null ? s0 : ta.selectionEnd;
-        const pre = s0 > 0 && ta.value[s0 - 1] !== "\n" ? "\n" : "";
-        ta.setRangeText(pre + sn, s0, e0, "end");
-        dr.body = ta.value;
-        check();
-        ta.focus();
-      }),
-    ),
-  );
-  const pd = plDet("部品を差し込む", "mparts", true);
-  pd.append(parts);
-  body.append(pd);
-  const save = () => {
-    const name = dr.name.trim();
-    if (!name) {
-      toast("マクロの名前を書いてください");
-      return false;
-    }
-    if (/^\s*[@＠]/.test(name)) {
-      toast("名前の先頭に @ は付けません");
-      return false;
-    }
-    const a = plMacros();
-    if (a.some((m) => m.id !== dr.id && plMacroKey(m.name) === plMacroKey(name))) {
-      toast("同じ名前のマクロがあります");
-      return false;
-    }
-    const i = a.findIndex((m) => m.id === dr.id);
-    const rec = { id: dr.id, name, body: dr.body };
-    if (i >= 0) a[i] = rec;
-    else a.push(rec);
-    plMacrosSave(a);
-    dr.isNew = false;
-    dr.name = name;
-    return true;
-  };
-  const run = (dry) => () => {
-    plMacroRun({ id: dr.id, name: dr.name.trim() || "（名前なし）", body: dr.body }, "", { dry });
-  };
-  const r1 = plEl("div", "pl-row");
-  r1.append(plBtn("テスト実行（記録しない）", "pl-chip", run(true)), plBtn("実行", "pl-chip", run(false)));
-  const r2 = plEl("div", "pl-row r");
-  r2.append(
-    plBtn("消す", "pl-chip pl-danger", async () => {
-      if (dr.isNew) return back();
-      if (!(await askDialog({ title: "マクロを消す", desc: "「" + dr.name + "」を消します。", okText: "消す", danger: true }))) return;
-      plMacrosSave(plMacros().filter((m) => m.id !== dr.id));
-      back();
-    }),
-    plBtn("保存して一覧へ", "primary pl-send", () => {
-      if (save()) {
-        toast("保存しました");
-        back();
-      }
-    }),
-  );
-  body.append(r1, r2);
-  const hp = plDet("書き方の早見表", "mhelp", false);
-  hp.append(plEl("p", "pl-hint pl-mhelp", plMacroHelp()));
-  body.append(hp);
 }
