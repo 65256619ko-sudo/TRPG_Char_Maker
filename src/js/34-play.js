@@ -753,6 +753,7 @@ function plChoice(title, desc, opts) {
       const b = plEl("button", i === 0 ? "primary" : "");
       b.type = "button";
       b.append(o.label);
+      if (o.color) b.style.borderLeft = "6px solid " + o.color;
       if (o.hint) b.append(plEl("small", null, o.hint));
       b.onclick = () => done(i);
       list.append(b);

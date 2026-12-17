@@ -425,57 +425,477 @@ function plBlkCond(str, onChange, ctx) {
   return wrap;
 }
 
-// ---------- ブロックの表示 ----------
+// ---------- ブロックの表示（マクロドロイド風：一覧は1行カード、押すと下から編集シート） ----------
 function plBlkColor(nd) {
   if (nd.t === "cmd") return nd._k === "stat" || nd._k === "sanc" ? "stat" : "roll";
-  return { set: "var", confirm: "io", if: "ctl", loop: "ctl", show: "io", wait: "etc", vib: "etc", stop: "etc", grow: "roll", comment: "etc" }[nd.t] || "etc";
+  return { set: "var", confirm: "io", if: "ctl", loop: "ctl", show: "io", wait: "etc", vib: "etc", stop: "etc", grow: "stat", comment: "etc" }[nd.t] || "etc";
 }
-function plBlkLabel(nd) {
-  if (nd.t === "cmd") return { skill: "技能判定", stat: "ステータス", sanc: "SANチェック", table: "表を振る", call: "マクロを呼ぶ", cmd: "式を振る" }[nd._k];
-  return { set: "変数", confirm: "確認（いいえなら止める）", if: "もし", loop: "繰り返す", show: "", wait: "待つ", vib: "バイブ", stop: "中断（ここで終える）", grow: "成長", comment: "メモ書き" }[nd.t] || "";
+function plBlkQ(r) {
+  return r._q ? "「" + r._q + "」" : "";
 }
+function plBlkInfo(nd) {
+  const f = nd._f || {};
+  const e = (s) => (s === "" || s == null ? "（未入力）" : s);
+  const sgn = { "+": "＋", "-": "−", "=": "＝" };
+  switch (nd.t) {
+    case "cmd":
+      if (nd._k === "skill") return ["🎲", "技能判定", f.mode + "　" + e(f.name) + (f.mul ? " ×" + f.mul : "") + (f.mod ? "　補正 " + f.mod : "")];
+      if (nd._k === "stat") return ["❤", "ステータス増減", e(f.name) + " " + sgn[f.op] + " " + e(f.amt) + (f.why ? "　" + f.why : "")];
+      if (nd._k === "sanc") return ["😱", "SANチェック", "成功 " + e(f.a) + "／失敗 " + e(f.b)];
+      if (nd._k === "table") return ["📜", "表を振る", e(f.name)];
+      if (nd._k === "call") return ["▶", "マクロを呼ぶ", e(f.name) + (f.args ? "　" + f.args : "")];
+      return ["🎲", "ダイスを振る", e(f.text)];
+    case "set": {
+      const r = nd.rhs;
+      const rh = r.k === "roll" ? "振る " + e(r.text) : r.k === "table" ? "表 " + e(r.text) : r.k === "ask" ? "聞く" + plBlkQ(r) : r.k === "choose" ? "選ぶ" + plBlkQ(r) : r.k === "confirm" ? "確認" + plBlkQ(r) : e(r.text);
+      return ["📦", nd.persist ? "変数（覚える）" : "変数", e(nd.name) + " ＝ " + rh];
+    }
+    case "confirm":
+      return ["❓", "確認（いいえなら止める）", e(nd.rhs._q)];
+    case "show":
+      return [{ 表示: "💬", メモ: "📝", コピー: "📋", 通知: "🔔" }[nd.kind] || "💬", { 表示: "結果に表示", メモ: "ログにメモ", コピー: "コピー", 通知: "通知" }[nd.kind] || nd.kind, e(nd.text)];
+    case "wait":
+      return ["⏱", "待つ", e(nd.expr) + "秒"];
+    case "vib":
+      return ["📳", "バイブ", "スマホを震わせる"];
+    case "stop":
+      return ["⏹", "中断", "ここでマクロを終える"];
+    case "grow":
+      return ["🌱", nd.name ? "成長の候補に入れる" : "成長ロール", nd.name ? nd.name : "候補の技能をまとめて振る"];
+    case "comment":
+      return ["🗒", "メモ書き", e(nd.text)];
+    case "loop":
+      return ["🔁", "繰り返す", nd.kind === "times" ? e(nd.expr) + "回" : e(nd.expr) + (nd.kind === "while" ? " の間" : " になるまで")];
+  }
+  return ["", "", ""];
+}
+// ---- 追加のメニュー（種類ごとに分けて、2段で選ぶ） ----
+var PLB_CATS = [
+  ["⭐ よく使う", "いちばん使うもの", ["技能判定", "ステータスを増減", "もし…なら", "変数に入れる", "SANチェック", "繰り返す", "表示する"], "#e0b341"],
+  ["🎲 判定・ダイス", "技能判定・ダイス・表", ["技能判定", "ダイスを振る", "表を振る"], "#4f8fe0"],
+  ["❤ ステータス", "増減・SANチェック・成長", ["ステータスを増減", "SANチェック", "成長"], "#d96a6a"],
+  ["📦 変数・入力", "計算・聞く・選ぶ・確認", ["変数に入れる", "聞く（入力）", "選ぶ（選択肢）", "確認（いいえで止める）"], "#e0993a"],
+  ["🔀 流れ", "もし・繰り返し・待つ・呼ぶ", ["もし…なら", "繰り返す", "待つ", "別のマクロを呼ぶ", "中断"], "#9a6ad9"],
+  ["💬 表示・通知", "表示・メモ・通知・バイブ", ["表示する", "ログにメモ", "コピー・通知", "バイブ", "メモ書き"], "#3fb28f"],
+];
+var PLB_TCOL = { 技能判定: "#4f8fe0", ダイスを振る: "#4f8fe0", 表を振る: "#4f8fe0", ステータスを増減: "#d96a6a", SANチェック: "#d96a6a", 成長: "#d96a6a", 変数に入れる: "#e0993a", "聞く（入力）": "#e0993a", "選ぶ（選択肢）": "#e0993a", "確認（いいえで止める）": "#e0993a", "もし…なら": "#9a6ad9", 繰り返す: "#9a6ad9", 待つ: "#9a6ad9", 別のマクロを呼ぶ: "#9a6ad9", 中断: "#9a6ad9" };
+async function plBlkChoose(ctx) {
+  const types = plBlkTypes(ctx);
+  for (;;) {
+    const ci = await plChoice("ブロックを追加", "動きの種類を選んでください。", PLB_CATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })));
+    if (ci == null) return null;
+    const items = PLB_CATS[ci][2].map((l) => types.find((t) => t.label === l)).filter(Boolean);
+    const ii = await plChoice(PLB_CATS[ci][0].replace(/^\S+\s/, ""), "選ぶと追加して、すぐ中身を直せます。（閉じると種類の選び直し）", items.map((t) => ({ label: t.label, hint: t.hint, color: PLB_TCOL[t.label] || PLB_CATS[ci][3] })));
+    if (ii != null) return plBlkPrep([items[ii].make()])[0];
+  }
+}
+// ---- 一覧 ----
 function plBlkList(box, list, ctx) {
-  list.forEach((nd, i) => box.append(plBlkNode(nd, list, i, ctx)));
-  const add = plEl("div", "blk-add");
-  add.append(
-    plBtn("＋ ブロックを追加", "blk-addb", async () => {
-      const nd = await plBlkChoose(ctx);
-      if (!nd) return;
-      list.push(nd);
-      ctx.dr.sel = nd._id;
-      ctx.redraw();
-    }),
-  );
+  list.forEach((nd, i) => box.append(plBlkItem(nd, list, i, ctx)));
+  if (!list.length && box === ctx.root) box.append(plEl("p", "pl-hint", "まだブロックがありません。下の「＋」で、最初の動きを足します。"));
+  const add = plEl("div", "bk-add");
+  const addAfter = async (at) => {
+    const nd = await plBlkChoose(ctx);
+    if (!nd) return;
+    list.splice(at == null ? list.length : at, 0, nd);
+    ctx.redraw();
+    plBlkOpen(nd, list, ctx);
+  };
+  add.append(plBtn("＋ ブロックを追加", "bk-addb", () => addAfter()));
   if (plBlkClip)
     add.append(
       plBtn("貼り付け", "blk-mini", () => {
         const nd = plBlkPrep([plBlkStrip(plBlkClip)])[0];
         list.push(nd);
-        ctx.dr.sel = nd._id;
         ctx.redraw();
       }),
     );
   box.append(add);
+  box._add = addAfter;
 }
-async function plBlkChoose(ctx) {
-  const types = plBlkTypes(ctx);
-  const i = await plChoice("ブロックを追加", "追加したい動きを選んでください。あとで中身を直せます。", types.map((t) => ({ label: t.label, hint: t.hint })));
-  if (i == null) return null;
-  return plBlkPrep([types[i].make()])[0];
-}
-function plBlkNode(nd, list, idx, ctx) {
-  const dr = ctx.dr;
-  const box = plEl("div", "blk c-" + plBlkColor(nd) + (dr.sel === nd._id ? " sel" : ""));
-  const head = plEl("div", "blk-h");
-  const grip = plBtn("⠿", "blk-grip", () => {
-    dr.sel = dr.sel === nd._id ? null : nd._id;
+function plBlkItem(nd, list, idx, ctx) {
+  const wrap = plEl("div", "bk-wrap c-" + plBlkColor(nd));
+  const addHere = async () => {
+    const n2 = await plBlkChoose(ctx);
+    if (!n2) return;
+    list.splice(idx + 1, 0, n2);
     ctx.redraw();
+    plBlkOpen(n2, list, ctx);
+  };
+  const menu = (extra) => () => plBlkMenu(nd, list, idx, ctx, addHere, extra);
+  if (nd.t === "if") {
+    nd.br.forEach((b, bi) => {
+      const first = bi === 0;
+      wrap.append(
+        plBlkCard({
+          icon: "🔀",
+          title: first ? "もし" : "それ以外もし",
+          sub: b.cond || "成功",
+          onTap: () => plBlkBranchEdit(nd, bi, ctx),
+          onMenu: first ? menu() : () => plBlkBranchMenu(nd, bi, ctx),
+          grip: first ? { wrap, list, idx, ctx } : null,
+        }),
+      );
+      const inner = plEl("div", "bk-body");
+      plBlkList(inner, b.body, ctx);
+      wrap.append(inner);
+    });
+    if (nd.els) {
+      wrap.append(plBlkCard({ icon: "↪", title: "それ以外", sub: "上のどれでもないとき", onTap: () => plBlkBranchMenu(nd, -1, ctx), onMenu: () => plBlkBranchMenu(nd, -1, ctx) }));
+      const inner = plEl("div", "bk-body");
+      plBlkList(inner, nd.els, ctx);
+      wrap.append(inner);
+    }
+    const more = plEl("div", "bk-more");
+    more.append(
+      plBtn("＋ それ以外もし", "blk-mini", () => {
+        nd.br.push({ cond: "成功", body: [] });
+        ctx.redraw();
+      }),
+    );
+    if (!nd.els)
+      more.append(
+        plBtn("＋ それ以外", "blk-mini", () => {
+          nd.els = [];
+          ctx.redraw();
+        }),
+      );
+    wrap.append(more);
+    return wrap;
+  }
+  const [icon, title, sub] = plBlkInfo(nd);
+  wrap.append(plBlkCard({ icon, title, sub, onTap: () => plBlkEdit(nd, list, ctx), onMenu: menu(), grip: { wrap, list, idx, ctx } }));
+  if (nd.t === "loop") {
+    const inner = plEl("div", "bk-body");
+    plBlkList(inner, nd.body, ctx);
+    wrap.append(inner);
+  }
+  return wrap;
+}
+function plBlkCard(o) {
+  const c = plEl("div", "bk");
+  const main = plBtn("", "bk-main", () => {
+    if (Date.now() < plBlkNoTap) return;
+    o.onTap();
   });
-  grip.setAttribute("aria-label", "このブロックを操作");
-  head.append(grip);
-  const label = plBlkLabel(nd);
-  if (label) head.append(plEl("span", "blk-l", label));
-  box.append(head);
+  main.append(plEl("span", "bk-ic", o.icon), plEl("span", "bk-tx"));
+  main.lastChild.append(plEl("b", null, o.title), plEl("small", null, o.sub));
+  c.append(main);
+  const mb = plBtn("⋮", "bk-menu", o.onMenu);
+  mb.setAttribute("aria-label", "このブロックのメニュー");
+  c.append(mb);
+  if (o.grip) {
+    const g = plEl("span", "bk-grip", "⠿");
+    g.setAttribute("aria-label", "ドラッグして並べ替え");
+    c.append(g);
+    plBlkDrag(g, o.grip.wrap, o.grip.list, o.grip.idx, o.grip.ctx, c);
+  }
+  return c;
+}
+// ---- ドラッグで並べ替え（同じ入れ物の中）：⠿ をつかむ／カードを長押し ----
+var plBlkNoTap = 0;
+function plBlkDragStart(el, e, wrap, list, idx, ctx) {
+  const par = wrap.parentNode;
+  const sibs = Array.from(par.children).filter((x) => x.classList.contains("bk-wrap"));
+  const rects = sibs.map((x) => x.getBoundingClientRect());
+  const y0 = e.clientY,
+    sc0 = ctx.scroller ? ctx.scroller.scrollTop : 0;
+  let to = idx;
+  try {
+    el.setPointerCapture(e.pointerId);
+  } catch (x) {}
+  wrap.classList.add("drag");
+  const stopTouch = (t) => t.preventDefault();
+  document.addEventListener("touchmove", stopTouch, { passive: false });
+  el.onpointermove = (m) => {
+    if (ctx.scroller) {
+      const r = ctx.scroller.getBoundingClientRect();
+      if (m.clientY < r.top + 50) ctx.scroller.scrollTop -= 14;
+      else if (m.clientY > r.bottom - 50) ctx.scroller.scrollTop += 14;
+    }
+    const dy = m.clientY - y0 + (ctx.scroller ? ctx.scroller.scrollTop - sc0 : 0);
+    wrap.style.transform = "translateY(" + dy + "px)";
+    const mid = rects[idx].top + rects[idx].height / 2 + dy;
+    to = 0;
+    sibs.forEach((s, j) => {
+      s.classList.remove("dtop", "dbot");
+      if (j !== idx && rects[j].top + rects[j].height / 2 < mid) to++;
+    });
+    const others = sibs.filter((_, j) => j !== idx);
+    const tg = others[to] || others[others.length - 1];
+    if (tg) tg.classList.add(others[to] ? "dtop" : "dbot");
+  };
+  const end = (cancel) => {
+    document.removeEventListener("touchmove", stopTouch);
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    plBlkNoTap = Date.now() + 400;
+    wrap.style.transform = "";
+    wrap.classList.remove("drag");
+    sibs.forEach((s) => s.classList.remove("dtop", "dbot"));
+    if (!cancel && to !== idx) {
+      const [it] = list.splice(idx, 1);
+      list.splice(to, 0, it);
+      ctx.redraw();
+    }
+  };
+  el.onpointerup = () => end(false);
+  el.onpointercancel = () => end(true);
+}
+function plBlkDrag(grip, wrap, list, idx, ctx, card) {
+  grip.onpointerdown = (e) => {
+    if (e.button != null && e.button > 0) return;
+    e.preventDefault();
+    plBlkDragStart(grip, e, wrap, list, idx, ctx);
+  };
+  // カードの長押し（0.4秒）でも、つかめる。動かす前に指が動いたら、ふつうのスクロール
+  const main = card.querySelector(".bk-main");
+  let tm = null,
+    sx = 0,
+    sy = 0;
+  const clear = () => {
+    if (tm) clearTimeout(tm);
+    tm = null;
+  };
+  main.addEventListener("pointerdown", (e) => {
+    if (e.button != null && e.button > 0) return;
+    sx = e.clientX;
+    sy = e.clientY;
+    clear();
+    tm = setTimeout(() => {
+      tm = null;
+      try {
+        navigator.vibrate && navigator.vibrate(18);
+      } catch (x) {}
+      plBlkDragStart(main, { clientY: sy, pointerId: e.pointerId }, wrap, list, idx, ctx);
+    }, 400);
+  });
+  main.addEventListener("pointermove", (e) => {
+    if (tm && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) clear();
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => main.addEventListener(ev, clear));
+  main.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+// ---- ⋮ メニュー ----
+async function plBlkMenu(nd, list, idx, ctx, addHere) {
+  const ops = [
+    ["編集", "中身を直す", () => plBlkEdit(nd, list, ctx)],
+    ["▶ このブロックだけ試す", "記録しないテスト。前のブロックで作った変数は使えません", () => plBlkTry([nd])],
+    ["この下にブロックを追加", "", addHere],
+    ["↑ 上へ", "", () => plBlkMove(list, idx, -1, ctx)],
+    ["↓ 下へ", "", () => plBlkMove(list, idx, 1, ctx)],
+    [
+      "複製",
+      "",
+      () => {
+        list.splice(idx + 1, 0, plBlkPrep([plBlkStrip(nd)])[0]);
+        ctx.redraw();
+      },
+    ],
+    [
+      "切る",
+      "別の場所の「貼り付け」で入れられます",
+      () => {
+        plBlkClip = plBlkStrip(nd);
+        list.splice(idx, 1);
+        ctx.redraw();
+        toast("切りました。移したい場所の「貼り付け」で入れられます");
+      },
+    ],
+    [
+      "消す",
+      "「貼り付け」で戻せます",
+      () => {
+        plBlkClip = plBlkStrip(nd);
+        list.splice(idx, 1);
+        ctx.redraw();
+        toast("消しました（「貼り付け」で戻せます）");
+      },
+    ],
+  ];
+  const i = await plChoice(plBlkInfo(nd)[1] || "ブロック", "", ops.map((o) => ({ label: o[0], hint: o[1] })));
+  if (i != null) ops[i][2]();
+}
+async function plBlkBranchMenu(nd, bi, ctx) {
+  const ops = [];
+  if (bi >= 0) ops.push(["条件を直す", () => plBlkBranchEdit(nd, bi, ctx)]);
+  ops.push([
+    bi >= 0 ? "この分岐を消す" : "「それ以外」を消す",
+    () => {
+      if (bi >= 0) nd.br.splice(bi, 1);
+      else nd.els = null;
+      ctx.redraw();
+    },
+  ]);
+  const i = await plChoice(bi >= 0 ? "それ以外もし" : "それ以外", "", ops.map((o) => ({ label: o[0] })));
+  if (i != null) ops[i][1]();
+}
+function plBlkMove(list, idx, d, ctx) {
+  const j = idx + d;
+  if (j < 0 || j >= list.length) return;
+  [list[idx], list[j]] = [list[j], list[idx]];
+  ctx.redraw();
+}
+// 1つのブロック（と中身）だけを、記録しないで動かす
+function plBlkTry(nodes) {
+  const sh = document.getElementById("blkSheet");
+  if (sh) sh.remove();
+  plMacroRun({ id: "try", name: "ブロックを試す", body: plBlkUnparse(nodes) }, "", { dry: true, check: true });
+}
+// ---- 見本のプレビュー ----
+function plBlkOutline(nodes, depth, out) {
+  nodes.forEach((nd) => {
+    const pad = "　".repeat(depth);
+    if (nd.t === "if") {
+      nd.br.forEach((b, i) => {
+        out.push([depth, "🔀", (i ? "それ以外もし " : "もし ") + (b.cond || "成功")]);
+        plBlkOutline(b.body, depth + 1, out);
+      });
+      if (nd.els) {
+        out.push([depth, "↪", "それ以外"]);
+        plBlkOutline(nd.els, depth + 1, out);
+      }
+      return;
+    }
+    const [ic, ti, sb] = plBlkInfo(nd);
+    out.push([depth, ic, ti + "：" + sb]);
+    if (nd.t === "loop") plBlkOutline(nd.body, depth + 1, out);
+  });
+  return out;
+}
+function plMacroSamplePreview(sm) {
+  const ctx = { redraw() {}, changed() {}, dr: { id: "" } };
+  let tree;
+  try {
+    tree = plBlkPrep(plMacroParse(sm.body, { comments: true }));
+  } catch (e) {
+    toast("見本を読めませんでした：" + e.message);
+    return;
+  }
+  const rows = plBlkOutline(tree.filter((n) => n.t !== "comment"), 0, []);
+  plBlkSheet(
+    ctx,
+    "見本：" + sm.name,
+    (bd) => {
+      const ds = plMacroDesc(sm.body);
+      if (ds) bd.append(plEl("p", "bs-desc", ds));
+      const box = plEl("div", "bs-prev");
+      rows.forEach(([d, ic, t]) => {
+        const r = plEl("div", "bs-pr");
+        r.style.paddingLeft = d * 14 + "px";
+        r.append(plEl("span", null, ic), plEl("span", null, t));
+        box.append(r);
+      });
+      bd.append(plBlkFld("手順（こういうブロックになります）", box), plEl("p", "pl-hint", "「追加する」で自分のマクロにコピーします。あとから ✎ で自由に直せます。"));
+    },
+    [
+      ["▶ 試す", "blk-mini", (close) => { close(); plMacroRun({ id: "try", name: sm.name, body: sm.body }, "", { dry: true, check: true }); }],
+      [
+        "追加する",
+        "blk-mini blk-primary",
+        (close) => {
+          const a = plMacros();
+          a.push({ id: plMacroNewId(), name: plMacroUniqueName(sm.name), body: sm.body });
+          plMacrosSave(a);
+          close();
+          renderPlayPal(plRec(), plCalc(plRec()));
+          toast("「" + sm.name + "」を追加しました");
+        },
+      ],
+    ],
+  );
+}
+// ---- 編集シート ----
+function plBlkSheet(ctx, title, build, foot) {
+  const old = document.getElementById("blkSheet");
+  if (old) old.remove();
+  const ov = plEl("div");
+  ov.id = "blkSheet";
+  const p = plEl("div", "bs-p");
+  const hd = plEl("div", "bs-h");
+  hd.append(plEl("b", null, title));
+  const bd = plEl("div", "bs-b");
+  const ft = plEl("div", "bs-ft");
+  const close = () => {
+    document.removeEventListener("keydown", onKey, true);
+    ov.remove();
+    ctx.redraw();
+  };
+  const onKey = (e) => {
+    if (e.key !== "Escape") return;
+    if (!plId("statusAskDialog").classList.contains("hidden") || !plId("inputDialog").classList.contains("hidden")) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    close();
+  };
+  hd.append(plBtn("完了", "bs-done", close));
+  (foot || []).forEach(([t, cls, fn]) => ft.append(plBtn(t, cls, () => fn(close))));
+  p.append(hd, bd);
+  if (ft.childNodes.length) p.append(ft);
+  ov.append(p);
+  ov.onclick = (e) => {
+    if (e.target === ov) close();
+  };
+  document.addEventListener("keydown", onKey, true);
+  const rebuild = () => {
+    bd.textContent = "";
+    build(bd, rebuild);
+  };
+  rebuild();
+  document.body.append(ov);
+  return close;
+}
+function plBlkFld(label, ...els) {
+  const d = plEl("div", "bs-f");
+  d.append(plEl("label", null, label), ...els);
+  return d;
+}
+function plBlkChips(items, pick) {
+  const d = plEl("div", "bs-chips");
+  items.forEach(([t, v]) => d.append(plBtn(t, "blk-mini", () => pick(v))));
+  return d;
+}
+function plBlkSegs(opts, cur, pick) {
+  const d = plEl("div", "bs-seg");
+  opts.forEach(([v, t]) => d.append(plBtn(t, "bs-sg" + (v === cur ? " on" : ""), () => pick(v))));
+  return d;
+}
+function plBlkDelFoot(nd, list, ctx) {
+  return [
+    ["▶ 試す", "blk-mini", () => plBlkTry([nd])],
+    [
+      "消す",
+      "blk-mini blk-danger",
+      (close) => {
+        const i = list.indexOf(nd);
+        if (i >= 0) {
+          plBlkClip = plBlkStrip(nd);
+          list.splice(i, 1);
+        }
+        close();
+        toast("消しました（「貼り付け」で戻せます）");
+      },
+    ],
+  ];
+}
+function plBlkBranchEdit(nd, bi, ctx) {
+  const b = nd.br[bi];
+  plBlkSheet(ctx, bi === 0 ? "もし（条件）" : "それ以外もし（条件）", (bd) => {
+    bd.append(
+      plBlkFld(
+        "この条件のとき、下のブロックを動かします",
+        plBlkCond(b.cond, (v) => {
+          b.cond = v;
+          ctx.changed();
+        }, ctx),
+      ),
+    );
+  });
+}
+function plBlkOpen(nd, list, ctx) {
+  if (nd.t === "if") plBlkBranchEdit(nd, 0, ctx);
+  else plBlkEdit(nd, list, ctx);
+}
+function plBlkEdit(nd, list, ctx) {
   const ch = ctx.changed;
   const f = nd._f;
   const upd = (key) => (v) => {
@@ -483,298 +903,130 @@ function plBlkNode(nd, list, idx, ctx) {
     plBlkCompose(nd);
     ch();
   };
-  const body = (el) => el;
-  switch (nd.t) {
-    case "cmd": {
-      if (nd._k === "skill") {
-        head.append(
-          plBlkSel(["CCB", "CC"], f.mode, upd("mode"), "blk-sel-s"),
-          plBlkSel(plBlkNames(ctx), f.name, upd("name"), "blk-sel-n"),
-          plBlkSel(
-            [
-              ["", "そのまま"],
-              ["5", "×5"],
-            ],
-            f.mul,
-            upd("mul"),
-            "blk-sel-s",
-          ),
-        );
-        const m = plBlkIn(f.mod, "補正 例 -10", upd("mod"), "blk-num");
-        m.inputMode = "numeric";
-        head.append(m);
-      } else if (nd._k === "stat") {
-        head.append(
-          plBlkSel(plBlkNames(ctx), f.name, upd("name"), "blk-sel-n"),
-          plBlkSel(
-            [
-              ["+", "＋"],
-              ["-", "−"],
-              ["=", "＝"],
-            ],
-            f.op,
-            upd("op"),
-            "blk-sel-s",
-          ),
-          plBlkVarIn(f.amt, "量 3・1d6", upd("amt"), ctx, "w1"),
-          plBlkVarIn(f.why, "理由（任意）", upd("why"), ctx, "grow"),
-        );
-      } else if (nd._k === "sanc") {
-        head.append(plEl("span", "blk-t", "成功で"), plBlkIn(f.a, "1", upd("a"), "blk-num"), plEl("span", "blk-t", "失敗で"), plBlkIn(f.b, "1d6", upd("b"), "blk-num"));
-      } else if (nd._k === "table") {
-        head.append(
-          plBlkSel(
-            plTables().map((t) => t.name),
-            f.name,
-            upd("name"),
-            "blk-sel-n",
-          ),
-        );
-      } else if (nd._k === "call") {
-        head.append(
-          plBlkSel(
-            plMacros().filter((m) => m.id !== dr.id).map((m) => m.name),
-            f.name,
-            upd("name"),
-            "blk-sel-n",
-          ),
-          plBlkVarIn(f.args, "引数（任意）", upd("args"), ctx, "grow"),
-        );
-      } else {
-        head.append(plBlkVarIn(f.text, "式（例：2d6+3、RES(STR-12)）", upd("text"), ctx, "grow"));
-      }
-      break;
-    }
-    case "set": {
-      const r = nd.rhs;
-      head.append(
-        plBlkIn(nd.name, "変数の名前", (v) => {
-          nd.name = v.replace(/[\s=＝<>!:：#^,"「」{}()（）]/g, "");
-          ch();
-        }, "blk-name"),
-      );
-      head.lastChild.onchange = (e) => {
-        let v = e.target.value.replace(/[\s=＝<>!:：#^,"「」{}()（）]/g, "");
-        if (/^[0-9０-９]/.test(v)) v = "x" + v;
-        e.target.value = nd.name = v;
-        ch();
-      };
-      head.append(plEl("span", "blk-t", "＝"));
-      head.append(
-        plBlkSel(
-          [
-            ["calc", "計算"],
-            ["roll", "振った結果"],
-            ["ask", "聞いた答え"],
-            ["choose", "選んだもの"],
-            ["confirm", "はい=1／いいえ=0"],
-            ["table", "表の結果"],
-          ],
-          r.k,
-          (v) => {
-            nd.rhs = { calc: { k: "calc", text: "0" }, roll: { k: "roll", text: "1d100" }, ask: { k: "ask", rest: '"質問" 1', _q: "質問", _r: "1" }, choose: { k: "choose", rest: '"どれ？" 選択肢1 選択肢2', _q: "どれ？", _r: "選択肢1 選択肢2" }, confirm: { k: "confirm", rest: '"続けますか？"', _q: "続けますか？", _r: "" }, table: { k: "table", text: (plTables()[0] || { name: "表名" }).name } }[v];
-            ctx.redraw();
-          },
-          "blk-sel-n",
-        ),
-      );
-      const row = plEl("div", "blk-h");
-      if (r.k === "calc") row.append(plBlkVarIn(r.text, "式（例：{前回} * 2）", (v) => { r.text = v; ch(); }, ctx, "grow"));
-      else if (r.k === "roll") row.append(plBlkVarIn(r.text, "ダイス式（例：2d6+3）", (v) => { r.text = v; ch(); }, ctx, "grow"));
-      else if (r.k === "table")
-        row.append(
-          plBlkSel(plTables().map((t) => t.name), r.text, (v) => { r.text = v; ch(); }, "blk-sel-n"),
-        );
-      else {
-        row.append(plBlkVarIn(r._q, "質問の文", (v) => { r._q = v; plBlkRestOf(r); ch(); }, ctx, "grow"));
-        if (r.k !== "confirm") row.append(plBlkIn(r._r, r.k === "ask" ? "初期値" : "選択肢（空白で区切る）", (v) => { r._r = v; plBlkRestOf(r); ch(); }, r.k === "ask" ? "blk-num" : "grow"));
-      }
-      const pl = plEl("label", "blk-chk");
-      const ck = plEl("input");
-      ck.type = "checkbox";
-      ck.checked = !!nd.persist;
-      ck.onchange = () => {
-        nd.persist = ck.checked;
-        ch();
-      };
-      pl.append(ck, plEl("span", null, "覚える（次も残す）"));
-      row.append(pl);
-      box.append(row);
-      break;
-    }
-    case "confirm": {
-      const r = nd.rhs;
-      head.append(plBlkVarIn(r._q, "質問の文", (v) => { r._q = v; plBlkRestOf(r); ch(); }, ctx, "grow"));
-      break;
-    }
-    case "show":
-      head.append(
-        plBlkSel(
-          [
-            ["表示", "結果の欄に表示"],
-            ["メモ", "ログにメモ"],
-            ["コピー", "コピーする"],
-            ["通知", "通知を出す"],
-          ],
-          nd.kind,
-          (v) => {
-            nd.kind = v;
+  const info = plBlkInfo(nd);
+  plBlkSheet(
+    ctx,
+    info[1],
+    (bd, rebuild) => {
+      const vi = (val, ph, fn, cls) => plBlkVarIn(val, ph, fn, ctx, cls);
+      switch (nd.t) {
+        case "cmd":
+          if (nd._k === "skill") {
+            bd.append(
+              plBlkFld("判定のしかた", plBlkSegs([["CCB", "CCB（6版）"], ["CC", "CC（7版）"]], f.mode, (v) => { upd("mode")(v); rebuild(); })),
+              plBlkFld("技能", plBlkSel(plBlkNames(ctx), f.name, upd("name"), "blk-sel-n")),
+              plBlkFld("倍率", plBlkSegs([["", "そのまま"], ["5", "×5"]], f.mul, (v) => { upd("mul")(v); rebuild(); })),
+            );
+            const m = plBlkIn(f.mod, "例 -10、+5（空なら補正なし）", upd("mod"), "blk-num");
+            m.inputMode = "text";
+            const add = (d) => {
+              const cur = parseInt(f.mod || "0", 10) || 0,
+                n = d === 0 ? 0 : cur + d;
+              f.mod = n === 0 ? "" : n > 0 ? "+" + n : String(n);
+              plBlkCompose(nd);
+              ch();
+              m.value = f.mod;
+            };
+            bd.append(plBlkFld("補正", m, plBlkChips([["−20", -20], ["−10", -10], ["−5", -5], ["＋5", 5], ["＋10", 10], ["＋20", 20], ["なし", 0]], add)));
+          } else if (nd._k === "stat") {
+            const a = vi(f.amt, "例 3、1d6", upd("amt"), "grow");
+            bd.append(
+              plBlkFld("ステータス・技能", plBlkSel(plBlkNames(ctx), f.name, upd("name"), "blk-sel-n")),
+              plBlkFld("操作", plBlkSegs([["+", "＋ 増やす"], ["-", "− 減らす"], ["=", "＝ 決める"]], f.op, (v) => { upd("op")(v); rebuild(); })),
+              plBlkFld("量", a, plBlkChips(["1", "2", "3", "5", "1d3", "1d6", "1d10", "2d6"].map((x) => [x, x]), (v) => { f.amt = v; plBlkCompose(nd); ch(); a.querySelector("input").value = v; })),
+              plBlkFld("理由（ログに残る・任意）", vi(f.why, "例 出血", upd("why"), "grow")),
+            );
+          } else if (nd._k === "sanc") {
+            bd.append(plBlkFld("成功したときの減少", plBlkIn(f.a, "例 1", upd("a"))), plBlkFld("失敗したときの減少", plBlkIn(f.b, "例 1d6", upd("b"))));
+          } else if (nd._k === "table") {
+            bd.append(plBlkFld("振る表", plBlkSel(plTables().map((t) => t.name), f.name, upd("name"), "blk-sel-n")));
+          } else if (nd._k === "call") {
+            bd.append(
+              plBlkFld("呼ぶマクロ", plBlkSel(plMacros().filter((m) => m.id !== ctx.dr.id).map((m) => m.name), f.name, upd("name"), "blk-sel-n")),
+              plBlkFld("渡すもの（任意）", vi(f.args, "例 5 毒", upd("args"), "grow")),
+            );
+          } else {
+            bd.append(plBlkFld("ダイスの式（対抗・計算もできます）", vi(f.text, "例 2d6+3、RES(STR-12)", upd("text"), "grow")));
+          }
+          break;
+        case "set": {
+          const r = nd.rhs;
+          const nm = plBlkIn(nd.name, "例 ダメージ", (v) => { nd.name = v.replace(/[\s=＝<>!:：#^,"「」{}()（）]/g, ""); ch(); });
+          nm.onchange = () => {
+            let v = nm.value.replace(/[\s=＝<>!:：#^,"「」{}()（）]/g, "");
+            if (/^[0-9０-９]/.test(v)) v = "x" + v;
+            nm.value = nd.name = v;
             ch();
-          },
-          "blk-sel-n",
-        ),
-        plBlkVarIn(nd.text, "文（{変数} も入れられます）", (v) => { nd.text = v; ch(); }, ctx, "grow"),
-      );
-      break;
-    case "wait": {
-      const w = plBlkIn(nd.expr, "1", (v) => { nd.expr = v; ch(); }, "blk-num");
-      head.append(w, plEl("span", "blk-t", "秒"));
-      break;
-    }
-    case "grow":
-      head.append(
-        plBlkSel(
-          [
-            ["roll", "成長ロールをする"],
-            ["add", "技能を成長の候補に入れる"],
-          ],
-          nd.name ? "add" : "roll",
-          (v) => {
-            nd.name = v === "add" ? (plBlkNames(ctx)[0] || "目星") : null;
-            ctx.redraw();
-          },
-          "blk-sel-n",
-        ),
-      );
-      if (nd.name) head.append(plBlkSel(plBlkNames(ctx), nd.name, (v) => { nd.name = v; ch(); }, "blk-sel-n"));
-      break;
-    case "comment":
-      head.append(plBlkIn(nd.text, "説明（動きません）", (v) => { nd.text = v; ch(); }, "grow blk-cm"));
-      break;
-    case "if": {
-      head.remove();
-      nd.br.forEach((b, bi) => {
-        const part = plEl("div", "blk-part");
-        const h = plEl("div", "blk-h");
-        if (bi === 0) h.append(grip);
-        h.append(plEl("span", "blk-l", bi === 0 ? "もし" : "それ以外もし"));
-        if (bi > 0)
-          h.append(
-            plBtn("✕", "blk-x", () => {
-              nd.br.splice(bi, 1);
-              ctx.redraw();
-            }),
+          };
+          bd.append(
+            plBlkFld("変数の名前（あとで {名前} で使えます）", nm),
+            plBlkFld(
+              "入れるもの",
+              plBlkSel(
+                [["calc", "計算した結果"], ["roll", "ダイスを振った結果"], ["ask", "聞いた答え"], ["choose", "選んだもの"], ["confirm", "はい=1／いいえ=0"], ["table", "表の結果"]],
+                r.k,
+                (v) => {
+                  nd.rhs = { calc: { k: "calc", text: "0" }, roll: { k: "roll", text: "1d100" }, ask: { k: "ask", rest: '"質問" 1', _q: "質問", _r: "1" }, choose: { k: "choose", rest: '"どれ？" 選択肢1 選択肢2', _q: "どれ？", _r: "選択肢1 選択肢2" }, confirm: { k: "confirm", rest: '"続けますか？"', _q: "続けますか？", _r: "" }, table: { k: "table", text: (plTables()[0] || { name: "表名" }).name } }[v];
+                  ch();
+                  rebuild();
+                },
+                "blk-sel-n",
+              ),
+            ),
           );
-        part.append(h);
-        part.append(plBlkCond(b.cond, (v) => { b.cond = v; ch(); }, ctx));
-        part.append(plEl("div", "blk-then", "なら"));
-        const inner = plEl("div", "blk-body");
-        plBlkList(inner, b.body, ctx);
-        part.append(inner);
-        box.append(part);
-      });
-      if (nd.els) {
-        const part = plEl("div", "blk-part");
-        const h = plEl("div", "blk-h");
-        h.append(
-          plEl("span", "blk-l", "それ以外"),
-          plBtn("✕", "blk-x", () => {
-            nd.els = null;
-            ctx.redraw();
-          }),
-        );
-        part.append(h);
-        const inner = plEl("div", "blk-body");
-        plBlkList(inner, nd.els, ctx);
-        part.append(inner);
-        box.append(part);
+          if (r.k === "calc") bd.append(plBlkFld("式", vi(r.text, "例 {前回} * 2", (v) => { r.text = v; ch(); }, "grow")));
+          else if (r.k === "roll") bd.append(plBlkFld("ダイスの式", vi(r.text, "例 2d6+3", (v) => { r.text = v; ch(); }, "grow")));
+          else if (r.k === "table") bd.append(plBlkFld("表", plBlkSel(plTables().map((t) => t.name), r.text, (v) => { r.text = v; ch(); }, "blk-sel-n")));
+          else {
+            bd.append(plBlkFld("質問の文", vi(r._q, "例 何点のダメージ？", (v) => { r._q = v; plBlkRestOf(r); ch(); }, "grow")));
+            if (r.k === "ask") bd.append(plBlkFld("最初に入っている値", plBlkIn(r._r, "例 1", (v) => { r._r = v; plBlkRestOf(r); ch(); })));
+            if (r.k === "choose") bd.append(plBlkFld("選択肢（空白で区切る。「ラベル:値」も可）", plBlkIn(r._r, "例 軽傷 重傷 死亡", (v) => { r._r = v; plBlkRestOf(r); ch(); })));
+          }
+          const lab = plEl("label", "blk-chk");
+          const ck = plEl("input");
+          ck.type = "checkbox";
+          ck.checked = !!nd.persist;
+          ck.onchange = () => { nd.persist = ck.checked; ch(); };
+          lab.append(ck, plEl("span", null, "覚える（次に動かすときも残す）"));
+          bd.append(lab);
+          break;
+        }
+        case "confirm":
+          bd.append(plBlkFld("質問の文（「いいえ」ならマクロを止めます）", vi(nd.rhs._q, "例 続けますか？", (v) => { nd.rhs._q = v; plBlkRestOf(nd.rhs); ch(); }, "grow")));
+          break;
+        case "show":
+          bd.append(
+            plBlkFld("出し方", plBlkSegs([["表示", "結果に表示"], ["メモ", "ログにメモ"], ["コピー", "コピー"], ["通知", "通知"]], nd.kind, (v) => { nd.kind = v; ch(); rebuild(); })),
+            plBlkFld("文（{変数}も入れられます）", vi(nd.text, "例 {技能}は{判定}", (v) => { nd.text = v; ch(); }, "grow")),
+          );
+          break;
+        case "wait":
+          bd.append(plBlkFld("待つ秒数", plBlkIn(nd.expr, "1", (v) => { nd.expr = v; ch(); }, "blk-num")));
+          break;
+        case "grow":
+          bd.append(
+            plBlkFld("動き", plBlkSegs([["roll", "成長ロールをする"], ["add", "技能を候補に入れる"]], nd.name ? "add" : "roll", (v) => { nd.name = v === "add" ? plBlkNames(ctx)[0] || "目星" : null; ch(); rebuild(); })),
+          );
+          if (nd.name) bd.append(plBlkFld("技能", plBlkSel(plBlkNames(ctx), nd.name, (v) => { nd.name = v; ch(); }, "blk-sel-n")));
+          break;
+        case "comment":
+          bd.append(plBlkFld("説明（動きません。マクロ一覧の説明にも出ます）", plBlkIn(nd.text, "例 出血のダメージを自動で引く", (v) => { nd.text = v; ch(); })));
+          break;
+        case "loop":
+          bd.append(
+            plBlkFld("くり返し方", plBlkSegs([["times", "回数"], ["while", "条件の間"], ["until", "条件になるまで"]], nd.kind, (v) => { nd.kind = v; nd.expr = v === "times" ? "3" : "成功"; ch(); rebuild(); })),
+          );
+          if (nd.kind === "times") bd.append(plBlkFld("回数", plBlkIn(nd.expr, "3", (v) => { nd.expr = v; ch(); }, "blk-num")));
+          else bd.append(plBlkFld("条件", plBlkCond(nd.expr, (v) => { nd.expr = v; ch(); }, ctx)));
+          break;
+        case "vib":
+        case "stop":
+          bd.append(plEl("p", "pl-hint", nd.t === "vib" ? "ここでスマホを震わせます。設定はありません。" : "ここでマクロを終えます。設定はありません。"));
+          break;
       }
-      const more = plEl("div", "blk-h");
-      more.append(
-        plBtn("＋ それ以外もし", "blk-mini", () => {
-          nd.br.push({ cond: "成功", body: [] });
-          ctx.redraw();
-        }),
-      );
-      if (!nd.els)
-        more.append(
-          plBtn("＋ それ以外", "blk-mini", () => {
-            nd.els = [];
-            ctx.redraw();
-          }),
-        );
-      box.append(more);
-      break;
-    }
-    case "loop": {
-      head.append(
-        plBlkSel(
-          [
-            ["times", "回数だけ"],
-            ["while", "条件の間"],
-            ["until", "条件になるまで"],
-          ],
-          nd.kind,
-          (v) => {
-            nd.kind = v;
-            nd.expr = v === "times" ? "3" : "成功";
-            ctx.redraw();
-          },
-          "blk-sel-n",
-        ),
-      );
-      if (nd.kind === "times") head.append(plBlkIn(nd.expr, "回数", (v) => { nd.expr = v; ch(); }, "blk-num"), plEl("span", "blk-t", "回"));
-      else box.append(plBlkCond(nd.expr, (v) => { nd.expr = v; ch(); }, ctx));
-      const inner = plEl("div", "blk-body");
-      plBlkList(inner, nd.body, ctx);
-      box.append(inner);
-      break;
-    }
-  }
-  // 選んだブロックの操作
-  if (dr.sel === nd._id) {
-    const tb = plEl("div", "blk-tb");
-    const mv = (d) => () => {
-      const j = idx + d;
-      if (j < 0 || j >= list.length) return;
-      [list[idx], list[j]] = [list[j], list[idx]];
-      ctx.redraw();
-    };
-    tb.append(
-      plBtn("↑", "blk-mini", mv(-1)),
-      plBtn("↓", "blk-mini", mv(1)),
-      plBtn("複製", "blk-mini", () => {
-        const c = plBlkPrep([plBlkStrip(nd)])[0];
-        list.splice(idx + 1, 0, c);
-        dr.sel = c._id;
-        ctx.redraw();
-      }),
-      plBtn("切る", "blk-mini", () => {
-        plBlkClip = plBlkStrip(nd);
-        list.splice(idx, 1);
-        dr.sel = null;
-        ctx.redraw();
-        toast("切りました。移したい場所の「貼り付け」で入れられます");
-      }),
-      plBtn("消す", "blk-mini blk-danger", () => {
-        plBlkClip = plBlkStrip(nd);
-        list.splice(idx, 1);
-        dr.sel = null;
-        ctx.redraw();
-        toast("消しました（「貼り付け」で戻せます）");
-      }),
-      plBtn("下に追加", "blk-mini", async () => {
-        const n2 = await plBlkChoose(ctx);
-        if (!n2) return;
-        list.splice(idx + 1, 0, n2);
-        dr.sel = n2._id;
-        ctx.redraw();
-      }),
-    );
-    // いまのブロックの上に（空きの多い）貼り付け
-    box.append(tb);
-  }
-  return body(box);
+    },
+    plBlkDelFoot(nd, list, ctx),
+  );
 }
 
 // ---------- マクロの編集画面 ----------
@@ -852,10 +1104,12 @@ function plPalMacroEdit(body) {
   };
   if (dr.mode === "block") {
     const root = plEl("div", "blk-root");
-    const ctx = { dr, k, c };
+    const ctx = { dr, k, c, root, scroller: document.getElementById("plPageMacro") };
+    const pre = plEl("pre", "bk-code");
     ctx.changed = () => {
       dr.body = plBlkUnparse(dr.tree);
       dr.dirty = true;
+      pre.textContent = dr.body || "（まだ空です）";
       check();
     };
     ctx.redraw = () => {
@@ -866,6 +1120,10 @@ function plPalMacroEdit(body) {
     plBlkList(root, dr.tree, ctx);
     dr.body = plBlkUnparse(dr.tree);
     body.append(root, st);
+    const cd = plDet("コードで見る（読むだけ）", "mcodeview", false);
+    cd.append(pre);
+    body.append(cd);
+    pre.textContent = dr.body || "（まだ空です）";
     check();
   } else {
     if (dr.err) body.append(plEl("p", "pl-hint pl-mst bad", "ブロックにできませんでした：" + dr.err + "\n直してから「ブロック」に切り替えてください。"));
@@ -938,7 +1196,7 @@ function plPalMacroEdit(body) {
     }
   }
   const run = (dry) => () => {
-    plMacroRun({ id: dr.id, name: dr.name.trim() || "（名前なし）", body: dr.body }, "", { dry });
+    plMacroRun({ id: dr.id, name: dr.name.trim() || "（名前なし）", body: dr.body }, "", { dry, check: true });
   };
   const act = plEl("div", "pl-mact");
   const r1 = plEl("div", "pl-row");

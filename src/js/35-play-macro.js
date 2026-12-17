@@ -536,6 +536,78 @@ function plMacroBar(on) {
     }),
   );
 }
+// 動かす前の点検：{名前} が、キャラ・変数のどれにも無い／表・呼ぶマクロが無い、を先に知らせる
+var PLM_BUILTIN = ["前回", "出目", "判定", "ランク", "成功", "失敗", "クリティカル", "ファンブル", "イクストリーム", "ハード", "増減", "表結果", "表番号", "回数", "引数", "引数数"];
+function plMacroPreflight(body) {
+  let prog;
+  try {
+    prog = plMacroParse(body);
+  } catch (e) {
+    return [];
+  }
+  const c = plRec(),
+    ctx = plCtx(c, plCalc(c)),
+    p = plData(c);
+  const vars = new Set(PLM_BUILTIN.map(plMacroKey));
+  Object.keys(p.mv || {}).forEach((n) => vars.add(plMacroKey(n)));
+  const miss = [],
+    refs = [];
+  const add = (kind, name) => {
+    if (!miss.some((m) => m.kind === kind && m.name === name)) miss.push({ kind, name });
+  };
+  (function col(nodes) {
+    nodes.forEach((n) => {
+      if (n.t === "set" && n.name) vars.add(plMacroKey(n.name));
+      if (n.t === "if") {
+        n.br.forEach((b) => col(b.body));
+        if (n.els) col(n.els);
+      }
+      if (n.t === "loop") col(n.body);
+    });
+  })(prog);
+  const scan = (s) => String(s || "").replace(/\{([^{}]+)\}/g, (m0, x) => (refs.push(x.trim()), m0));
+  const tables = plTables(),
+    macs = plMacros();
+  const chkTable = (nm) => {
+    if (!tables.some((t) => plMacroKey(t.name) === plMacroKey(nm))) add("表", nm);
+  };
+  (function walk(nodes) {
+    nodes.forEach((n) => {
+      if (n.t === "cmd") {
+        scan(n.text);
+        let m;
+        if ((m = n.text.match(/^(?:表|table|tbl)\s+(.+)$/i))) chkTable(m[1].trim());
+        else if ((m = n.text.match(/^[@＠]\s*(.+)$/))) {
+          const nm = typeof plBlkCallSplit === "function" ? plBlkCallSplit(m[1]).name : m[1].split(/\s+/)[0];
+          if (!macs.some((x) => plMacroKey(x.name) === plMacroKey(nm))) add("マクロ", nm);
+        }
+      } else if (n.t === "set") {
+        scan(n.rhs.text);
+        scan(n.rhs.rest);
+        if (n.rhs.k === "table") chkTable(String(n.rhs.text || "").trim());
+      } else if (n.t === "confirm") scan(n.rhs.rest);
+      else if (n.t === "show") scan(n.text);
+      else if (n.t === "wait") scan(n.expr);
+      else if (n.t === "if") {
+        n.br.forEach((b) => {
+          scan(b.cond);
+          walk(b.body);
+        });
+        if (n.els) walk(n.els);
+      } else if (n.t === "loop") {
+        scan(n.expr);
+        walk(n.body);
+      }
+    });
+  })(prog);
+  refs.forEach((x) => {
+    const k = plMacroKey(x);
+    if (vars.has(k) || /^引数\d+$/.test(x) || plFind(ctx, x)) return;
+    if (/[0-9０-９+\-*\/^%#<>=()（）]/.test(x)) return; // 式
+    add("名前", x);
+  });
+  return miss;
+}
 // マクロを動かす。入れ子（別のマクロを呼ぶ）のときは、止める・上限は大本のものを共有する。例外は投げず、true／false を返す
 async function plMacroRun(m, argStr, opt) {
   opt = opt || {};
@@ -550,6 +622,18 @@ async function plMacroRun(m, argStr, opt) {
   } catch (e) {
     plStrip({ cls: "err", label: "マクロ「" + m.name + "」", text: e.message });
     return false;
+  }
+  if (opt.check && !nested) {
+    const miss = plMacroPreflight(m.body);
+    if (miss.length) {
+      const ok = await askDialog({
+        title: "足りないものがあります",
+        desc: miss.map((x) => x.kind === "表" ? "・表「" + x.name + "」がありません" : x.kind === "マクロ" ? "・マクロ「" + x.name + "」がありません" : "・「" + x.name + "」が、このキャラの能力値・技能・追加ステータスにも、マクロの変数にもありません").join("\n") + "\n\nこのまま動かすと、途中でエラーになります。先に直すか、名前を確かめてください。",
+        okText: "それでも動かす",
+        cancelText: "やめる",
+      });
+      if (!ok) return false;
+    }
   }
   if (nested && plMc.depth >= 8) {
     plStrip({ cls: "err", label: "マクロ「" + m.name + "」", text: "マクロの呼び出しが深すぎます（8段まで）" });
@@ -623,7 +707,7 @@ async function plMacroCall(t) {
     });
   });
   if (!best) throw Error("マクロ「" + rest.split(/\s+/)[0] + "」がありません。右のページ（マクロ）で作れます");
-  return plMacroRun(best.mac, rest.slice(best.i).trim(), { nested: !!plMc });
+  return plMacroRun(best.mac, rest.slice(best.i).trim(), { nested: !!plMc, check: true });
 }
 
 // ---------- 見本 ----------
@@ -806,7 +890,7 @@ function plPalMacro(body, c, k) {
   if (!list.length) body.append(plEl("p", "pl-hint", "マクロは、手順を文章で書いて、ボタンや「@名前」で一気に動かす機能です。下の見本から作ると、書き方が分かります。"));
   list.forEach((m) => {
     const row = plEl("div", "pl-mrow");
-    const go = plBtn("", "pl-mgo", () => plMacroRun(m, "", {}));
+    const go = plBtn("", "pl-mgo", () => plMacroRun(m, "", { check: true }));
     go.append(plEl("b", null, "▶ " + m.name));
     const ds = plMacroDesc(m.body);
     if (ds) go.append(plEl("small", null, ds));
@@ -818,19 +902,9 @@ function plPalMacro(body, c, k) {
     row.append(go, ed);
     body.append(row);
   });
-  const sd = plDet("見本から作る", "msamp", !list.length);
+  const sd = plDet("見本（タップで中身を見てから追加）", "msamp", !list.length);
   const sr = plEl("div", "pl-chips");
-  PLM_SAMPLES.forEach((s) =>
-    sr.append(
-      plBtn(s.name, "pl-chip sm", () => {
-        const a = plMacros();
-        a.push({ id: plMacroNewId(), name: plMacroUniqueName(s.name), body: s.body });
-        plMacrosSave(a);
-        renderPlayPal(plRec(), plCalc(plRec()));
-        toast("「" + s.name + "」を追加しました。✎で中身を見られます");
-      }),
-    ),
-  );
+  PLM_SAMPLES.forEach((s) => sr.append(plBtn(s.name, "pl-chip sm", () => plMacroSamplePreview(s))));
   sd.append(sr);
   body.append(sd);
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
