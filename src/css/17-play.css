@@ -1539,3 +1539,5 @@ body.kb-on .pl-seg {
 .pl-row.r { justify-content: flex-end; }
 .pl-hsave { margin-left: auto; }
 #inputDialogDesc { white-space: pre-line; }
+.bk-ind { position: fixed; z-index: 3100; height: 3px; border-radius: 2px; background: #ffd36a; box-shadow: 0 0 6px #ffd36a; pointer-events: none; }
+.bs-note { margin: -4px 0 0; font-size: 0.8rem; color: #8fa3bd; line-height: 1.5; }
