@@ -1541,3 +1541,6 @@ body.kb-on .pl-seg {
 #inputDialogDesc { white-space: pre-line; }
 .bk-ind { position: fixed; z-index: 3100; height: 3px; border-radius: 2px; background: #ffd36a; box-shadow: 0 0 6px #ffd36a; pointer-events: none; }
 .bs-note { margin: -4px 0 0; font-size: 0.8rem; color: #8fa3bd; line-height: 1.5; }
+.pl-sym { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.pl-sy { min-width: 40px; min-height: 40px; margin: 0; padding: 0 8px; border-radius: 8px; border: 0; background: #25344d; color: #dbe6f7; font: 700 0.95rem ui-monospace, monospace; }
+.pl-mta { font-family: ui-monospace, monospace; line-height: 1.5; }

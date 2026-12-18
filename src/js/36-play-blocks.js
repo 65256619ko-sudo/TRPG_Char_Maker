@@ -1,6 +1,6 @@
 // ===== プレイ画面：マクロのブロック編集 =====
 // マクロの正体は文章（body）のまま。ブロックは、文章を木にして（plMacroParse の comments:true）画面に出し、
-// 直したら文章に戻す（plBlkUnparse）。だから、文章のコードの取り込み・書き出しもそのまま使える。
+// 直したら文章に戻す（plBlkUnparse＝C言語ふうの文章。37-play-clang.js）。だから、文章のコードの取り込み・書き出しもそのまま使える。
 var plBlkClip = null; // 切った（消した）ブロック
 var plBlkUid = 0;
 var PLB_FLAGS = ["成功", "失敗", "クリティカル", "ファンブル", "イクストリーム", "ハード", "通常成功"];
@@ -142,7 +142,7 @@ function plBlkRestOf(r) {
   r.rest = (r._q || r._r ? plBlkQuote(r._q || "") : "") + (r._r ? " " + r._r : "");
 }
 // 木 → 文章
-function plBlkLines(nodes, ind) {
+function plBlkLinesDsl(nodes, ind) {
   const pad = "  ".repeat(ind);
   const out = [];
   nodes.forEach((nd) => {
@@ -177,18 +177,18 @@ function plBlkLines(nodes, ind) {
       case "if":
         nd.br.forEach((b, i) => {
           out.push(pad + (i === 0 ? "もし " : "それ以外もし ") + (b.cond || "成功") + " なら");
-          out.push(...plBlkLines(b.body, ind + 1));
+          out.push(...plBlkLinesDsl(b.body, ind + 1));
         });
         if (nd.els) {
           out.push(pad + "それ以外");
-          out.push(...plBlkLines(nd.els, ind + 1));
+          out.push(...plBlkLinesDsl(nd.els, ind + 1));
         }
         out.push(pad + "ここまで");
         break;
       case "loop": {
         const e = nd.expr === "" || nd.expr == null ? (nd.kind === "times" ? "1" : "成功") : nd.expr;
         out.push(pad + (nd.kind === "times" ? e + "回 繰り返す" : nd.kind === "while" ? e + " の間 繰り返す" : e + " まで 繰り返す"));
-        out.push(...plBlkLines(nd.body, ind + 1));
+        out.push(...plBlkLinesDsl(nd.body, ind + 1));
         out.push(pad + "ここまで");
         break;
       }
@@ -211,8 +211,8 @@ function plBlkLines(nodes, ind) {
   });
   return out;
 }
-function plBlkUnparse(nodes) {
-  const s = plBlkLines(nodes, 0).join("\n");
+function plBlkUnparseDsl(nodes) {
+  const s = plBlkLinesDsl(nodes, 0).join("\n");
   return s ? s + "\n" : "";
 }
 function plBlkStrip(o) {
@@ -367,7 +367,7 @@ function plBlkCond(str, onChange, ctx) {
           ],
           r.t,
           (v) => {
-            st.rows[i] = v === "flag" ? { t: "flag", v: "成功", neg: false } : { t: "cmp", a: "{HP}", op: "<=", b: "3" };
+            st.rows[i] = v === "flag" ? { t: "flag", v: "成功", neg: false } : { t: "cmp", a: "HP", op: "<=", b: "3" };
             emit();
             draw();
           },
@@ -395,7 +395,7 @@ function plBlkCond(str, onChange, ctx) {
         );
       } else {
         row.append(
-          plBlkVarIn(r.a, "左（{HP} など）", (v) => {
+          plBlkVarIn(r.a, "左（HP など）", (v) => {
             r.a = v;
             emit();
           }, ctx, "w1"),
@@ -842,7 +842,7 @@ function plMacroSamplePreview(sm) {
         "blk-mini blk-primary",
         (close) => {
           const a = plMacros();
-          a.push({ id: plMacroNewId(), name: plMacroUniqueName(sm.name), body: sm.body });
+          a.push({ id: plMacroNewId(), name: plMacroUniqueName(sm.name), body: plBlkUnparse(plBlkPrep(plMacroParse(sm.body, { comments: true }))) });
           plMacrosSave(a);
           close();
           renderPlayPal(plRec(), plCalc(plRec()));
@@ -1087,6 +1087,7 @@ function plPalMacroEdit(body) {
   if (dr.mode !== "code" && !dr.tree) {
     try {
       dr.tree = plBlkPrep(plMacroParse(dr.body, { comments: true }));
+      if (!plIsC(dr.body) && dr.body.trim()) dr.body = plBlkUnparse(dr.tree); // 昔の書き方は、C言語ふうに直して見せる
     } catch (e) {
       dr.mode = "code";
       dr.err = e.message;
@@ -1126,6 +1127,7 @@ function plPalMacroEdit(body) {
         } else {
           try {
             dr.tree = plBlkPrep(plMacroParse(dr.body, { comments: true }));
+            dr.body = plBlkUnparse(dr.tree);
             dr.mode = "block";
             dr.paste = false;
           } catch (e) {
@@ -1181,14 +1183,28 @@ function plPalMacroEdit(body) {
     ta.rows = 12;
     ta.spellcheck = false;
     ta.autocapitalize = "off";
-    ta.placeholder = dr.paste ? "ここにマクロのコードを貼り付けてください。貼り付けたら「ブロック」に切り替えると、ブロックで直せます。" : "";
+    ta.placeholder = dr.paste ? "ここにマクロのコードを貼り付けてください。\n（C言語ふうの書き方も、昔の「もし…なら」の書き方も読めます）\n貼り付けたら「ブロック」に切り替えると、ブロックで直せます。" : "// 例\nvar d = roll(\"1d4\");\nHP -= d \"毒\";";
     ta.setAttribute("aria-label", "マクロのコード");
     ta.oninput = () => {
       dr.body = ta.value;
       dr.dirty = true;
       check();
     };
-    body.append(ta, st);
+    const sym = plEl("div", "pl-sym");
+    [["{", "{"], ["}", "}"], ["(", "("], [")", ")"], [";", ";"], ['"', '"'], ["=", " = "], ["==", " == "], ["<", " < "], [">", " > "], ["!", "!"], ["&&", " && "], ["||", " || "], ["//", "// "], ["字下げ", "  "]].forEach(([lab, ins]) =>
+      sym.append(
+        plBtn(lab, "pl-sy", () => {
+          const s0 = ta.selectionStart == null ? ta.value.length : ta.selectionStart,
+            e0 = ta.selectionEnd == null ? s0 : ta.selectionEnd;
+          ta.setRangeText(ins, s0, e0, "end");
+          dr.body = ta.value;
+          dr.dirty = true;
+          check();
+          ta.focus();
+        }),
+      ),
+    );
+    body.append(sym, ta, st);
     check();
     const cp = plEl("div", "pl-row");
     cp.append(plBtn("コードをコピー", "pl-chip sm", () => plCopy(dr.body, "コードをコピーしました")));
