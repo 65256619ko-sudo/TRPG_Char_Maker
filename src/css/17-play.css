@@ -1544,3 +1544,23 @@ body.kb-on .pl-seg {
 .pl-sym { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .pl-sy { min-width: 40px; min-height: 40px; margin: 0; padding: 0 8px; border-radius: 8px; border: 0; background: #25344d; color: #dbe6f7; font: 700 0.95rem ui-monospace, monospace; }
 .pl-mta { font-family: ui-monospace, monospace; line-height: 1.5; }
+
+/* 条件の編集（種類ごとのカード） */
+.blk-crow { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 8px 8px 10px; background: #0f1622; border-radius: 10px; border-left: 4px solid #4f8fe0; }
+.blk-chead { display: flex; align-items: center; gap: 6px; }
+.blk-ck { flex: 1; min-width: 0; font-weight: 800; font-size: 0.9rem; }
+.blk-chead .blk-mini { min-height: 36px; padding: 0 10px; font-size: 0.8rem; }
+.blk-cline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.blk-cline .blk-vw { flex: 1 1 100%; }
+.blk-cline select { flex: 1 1 45%; }
+.blk-pick { flex: 1 1 45%; min-width: 0; min-height: 44px; margin: 0; padding: 0 10px; border-radius: 8px; border: 1px solid #34486a; background: #1a2740; color: #e8eef9; font-size: 1rem; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.blk-chip { min-height: 40px; margin: 0; padding: 0 12px; border-radius: 20px; border: 1px solid #34486a; background: #1a2740; color: #dbe6f7; font-size: 0.9rem; font-weight: 700; }
+.blk-chip.on { background: #2f6fd0; border-color: #5b95ee; color: #fff; }
+.blk-cnote { margin: 0; font-size: 0.78rem; line-height: 1.4; color: #8fa0bb; }
+.blk-unit { font-weight: 700; color: #dbe6f7; }
+.blk-in.blk-num { flex: 0 0 5.5em; width: 5.5em; text-align: center; }
+.blk-join { align-self: center; }
+.blk-addc { align-self: flex-start; }
+.bs-f .blk-cline .blk-in.blk-num { width: 5.5em; flex: 0 0 5.5em; text-align: center; }
+.bs-f .blk-cline select { width: auto; flex: 1 1 45%; }

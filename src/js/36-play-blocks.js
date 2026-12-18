@@ -19,11 +19,11 @@ var PLB_OPS = [
 // ---------- 条件の文章 ⇄ 行 ----------
 function plCondParse(s) {
   s = String(s == null ? "" : s).trim();
-  const raw = () => ({ join: "かつ", rows: [{ t: "raw", text: s }] });
+  const raw = (mixed) => ({ join: "かつ", rows: [{ t: "raw", text: s }], mixed: !!mixed });
   if (!s) return { join: "かつ", rows: [{ t: "flag", v: "成功", neg: false }] };
   const hasOr = /(?:または|\|\|)/.test(s),
     hasAnd = /(?:かつ|&&)/.test(s);
-  if (hasOr && hasAnd) return raw();
+  if (hasOr && hasAnd) return raw(true);
   const join = hasOr ? "または" : "かつ";
   const rows = [];
   for (const a0 of s.split(hasOr ? /\s*(?:または|\|\|)\s*/ : /\s*(?:かつ|&&)\s*/)) {
@@ -32,7 +32,7 @@ function plCondParse(s) {
     if ((m = a.match(/^(成功|失敗|クリティカル|ファンブル|イクストリーム|ハード|通常成功)(?:した|する)?\s*(ではない|でない|じゃない)?$/))) rows.push({ t: "flag", v: m[1], neg: !!m[2] });
     else if ((m = a.match(/^(.+?)\s*(>=|<=|!=|<>|==|=|>|<)\s*(.+)$/))) rows.push({ t: "cmp", a: m[1], op: m[2] === "==" ? "=" : m[2] === "<>" ? "!=" : m[2], b: m[3] });
     else if ((m = a.match(/^(.+?)\s*(?:が|は)?\s+(.+?)\s*(以上|以下|未満|より大きい|より小さい|を超える|と同じ|と違う|を含まない|を含む)$/))) rows.push({ t: "cmp", a: m[1], op: PLB_JP[m[3]], b: m[2] });
-    else return raw();
+    else rows.push({ t: "raw", text: a });
   }
   return { join, rows };
 }
@@ -47,6 +47,36 @@ function plCondText(st) {
     return a + " " + r.op + " " + b;
   });
   return parts.join(" " + st.join + " ") || "成功";
+}
+
+// 条件の1行が、どの種類か（画面の見せ方を決める）
+function plCondKind(r, names) {
+  if (r.t === "flag") return "flag";
+  if (r.t === "raw") return "raw";
+  const a = String(r.a == null ? "" : r.a).trim(),
+    b = String(r.b == null ? "" : r.b).trim();
+  if (r.op === "含む" || r.op === "含まない") return "text";
+  if (/^1d100$/i.test(a) && r.op === "<=" && /^\d+$/.test(b)) return "prob";
+  if (/^\d*d\d+$/i.test(a)) return "dice";
+  const nm = a.replace(/^\{(.+)\}$/, "$1").trim();
+  if (names && names.indexOf(nm) >= 0) return "stat";
+  if (/^\{[^{}]+\}$/.test(a)) return "var";
+  return "cmp";
+}
+var PLB_SAY = { "=": "と同じ", "!=": "とちがう", ">=": "以上", "<=": "以下", ">": "より大きい", "<": "未満" };
+// 条件を、読める日本語にする（カードの1行表示用）
+function plCondSay(str) {
+  const st = plCondParse(str);
+  const one = (r) => {
+    if (r.t === "raw") return r.text;
+    if (r.t === "flag") return r.neg ? r.v + "ではない" : { 成功: "成功した", 失敗: "失敗した" }[r.v] || r.v;
+    const a = String(r.a).trim(),
+      b = String(r.b).trim();
+    if (/^1d100$/i.test(a) && r.op === "<=" && /^\d+$/.test(b)) return b + "％の確率で";
+    if (r.op === "含む" || r.op === "含まない") return a + " が " + b + (r.op === "含む" ? " を含む" : " を含まない");
+    return a + " が " + b + " " + (PLB_SAY[r.op] || r.op);
+  };
+  return st.rows.map(one).join(st.join === "または" ? "、または " : "、かつ ") || "成功した";
 }
 
 // ---------- 木の用意（番号・種類） ----------
@@ -332,100 +362,283 @@ function plBlkNames(ctx) {
 }
 
 // ---------- 条件の編集 ----------
+var PLB_OPS_N = [
+  ["=", "同じ（＝）"],
+  ["!=", "ちがう（≠）"],
+  [">=", "以上（≧）"],
+  ["<=", "以下（≦）"],
+  [">", "より大きい（＞）"],
+  ["<", "未満（＜）"],
+];
+var PLB_OPS_T = [
+  ["含む", "を含む"],
+  ["含まない", "を含まない"],
+];
+var PLB_CKIND = { flag: ["判定の結果", "#4f8fe0"], stat: ["ステータス・技能", "#d96a6a"], var: ["直前の結果・変数", "#e0993a"], prob: ["確率", "#3fb28f"], dice: ["ダイス", "#3fb28f"], text: ["文字を調べる", "#9a6ad9"], cmp: ["比べる", "#9a6ad9"], raw: ["自分で書く", "#8895ab"] };
+var PLB_CCATS = [
+  ["⭐ よく使う", "いちばん使う条件", ["成功した", "失敗した", "ステータスを比べる", "確率（○％で）", "直前の結果を比べる"], "#e0b341"],
+  ["🎯 判定の結果", "直前の判定がどうだったか", ["成功した", "失敗した", "クリティカル", "ファンブル", "イクストリーム", "ハード", "通常成功"], "#4f8fe0"],
+  ["❤ ステータス・技能", "HP・MP・SAN・技能の値", ["ステータスを比べる", "HPが最大の半分以下", "SANを比べる", "技能の成功値を比べる", "直前に○以上減った"], "#d96a6a"],
+  ["🎲 ダイス・確率", "確率や出目で分ける", ["確率（○％で）", "ダイスを振って比べる"], "#3fb28f"],
+  ["📦 変数・直前の結果", "数や文字を比べる", ["直前の結果を比べる", "直前の増減を比べる", "繰り返しの何回目か", "変数を比べる", "文字を含むか調べる"], "#e0993a"],
+  ["✏ 自分で書く", "条件を文章で書く（上級）", ["自分で書く"], "#8895ab"],
+];
+// 条件に使えるステータス・技能の名前（基本のステータスが先、技能があと）
+function plBlkStatNames(ctx) {
+  const k = ctx.k;
+  return k ? Object.keys(plBasesNoSk(k)).concat(plSkillOnly(k)) : [];
+}
+function plBlkVarOpts(ctx) {
+  const o = [
+    ["直前の結果（出目・値）", "{前回}"],
+    ["直前の増減（SANチェック・増減）", "{増減}"],
+    ["繰り返しの何回目", "{回数}"],
+    ["表の結果", "{表結果}"],
+    ["表の番号", "{表番号}"],
+  ];
+  plBlkVarNames(ctx.dr.tree, []).forEach((n) => o.push(["変数「" + n + "」", "{" + n + "}"]));
+  return o;
+}
+function plBlkCondTypes(ctx) {
+  const names = plBlkStatNames(ctx),
+    has = (n) => names.indexOf(n) >= 0;
+  const st = (n, op, b) => ({ t: "cmp", a: "{" + n + "}", op, b });
+  const flag = (v) => ({ t: "flag", v, neg: false });
+  const sk = ctx.k ? plSkillOnly(ctx.k)[0] : null;
+  const vr = plBlkVarNames(ctx.dr.tree, [])[0];
+  const T = [
+    { label: "成功した", hint: "直前の判定が成功", color: "#4f8fe0", make: () => flag("成功") },
+    { label: "失敗した", hint: "直前の判定が失敗", color: "#4f8fe0", make: () => flag("失敗") },
+    { label: "クリティカル", hint: "大成功だった", color: "#4f8fe0", make: () => flag("クリティカル") },
+    { label: "ファンブル", hint: "大失敗だった", color: "#4f8fe0", make: () => flag("ファンブル") },
+    { label: "イクストリーム", hint: "とても良い成功だった", color: "#4f8fe0", make: () => flag("イクストリーム") },
+    { label: "ハード", hint: "良い成功だった", color: "#4f8fe0", make: () => flag("ハード") },
+    { label: "通常成功", hint: "ふつうの成功だった", color: "#4f8fe0", make: () => flag("通常成功") },
+    { label: "ステータスを比べる", hint: "HP・MP・SAN・技能などの今の値を、数と比べる", color: "#d96a6a", make: () => st(has("HP") ? "HP" : names[0] || "HP", "<=", "3") },
+    { label: "HPが最大の半分以下", hint: "HPが減ってきたとき", color: "#d96a6a", make: () => st("HP", "<=", "半分({HP最大})") },
+    { label: "SANを比べる", hint: "SANが○以下／以上のとき", color: "#d96a6a", make: () => st("SAN", "<=", "40") },
+    { label: "技能の成功値を比べる", hint: "技能の成功値が○以上のとき", color: "#d96a6a", make: () => st(sk || names[0] || "HP", ">=", "50") },
+    { label: "直前に○以上減った", hint: "さっきのSANチェック・増減で、一度に○以上減った", color: "#d96a6a", make: () => ({ t: "cmp", a: "{増減}", op: "<=", b: "-5" }) },
+    { label: "確率（○％で）", hint: "サイコロで決める。50なら半々", color: "#3fb28f", make: () => ({ t: "cmp", a: "1d100", op: "<=", b: "50" }) },
+    { label: "ダイスを振って比べる", hint: "毎回ダイスを振って、出目で分ける", color: "#3fb28f", make: () => ({ t: "cmp", a: "1d6", op: ">=", b: "4" }) },
+    { label: "直前の結果を比べる", hint: "さっきのダイス・判定の数字を、数と比べる", color: "#e0993a", make: () => ({ t: "cmp", a: "{前回}", op: ">=", b: "10" }) },
+    { label: "直前の増減を比べる", hint: "さっきのSANチェック・増減で変わった量", color: "#e0993a", make: () => ({ t: "cmp", a: "{増減}", op: "<=", b: "-1" }) },
+    { label: "繰り返しの何回目か", hint: "繰り返しの中で、○回目だけ分けたいとき", color: "#e0993a", make: () => ({ t: "cmp", a: "{回数}", op: "=", b: "1" }) },
+    { label: "変数を比べる", hint: "このマクロで覚えた変数を比べる", color: "#e0993a", make: () => ({ t: "cmp", a: vr ? "{" + vr + "}" : "{前回}", op: ">=", b: "0" }) },
+    { label: "文字を含むか調べる", hint: "表の結果などに、ある文字が入っているか", color: "#9a6ad9", make: () => ({ t: "cmp", a: "{表結果}", op: "含む", b: "" }) },
+    { label: "自分で書く", hint: "条件を文章で書く（上級）", color: "#8895ab", make: () => ({ t: "raw", text: "" }) },
+  ];
+  return T;
+}
+async function plBlkCondChoose(ctx) {
+  const types = plBlkCondTypes(ctx);
+  for (;;) {
+    const ci = await plChoice("条件を足す", "どんなときかを選んでください。", PLB_CCATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })));
+    if (ci == null) return null;
+    const items = PLB_CCATS[ci][2].map((l) => types.find((t) => t.label === l)).filter(Boolean);
+    const ii = await plChoice(PLB_CCATS[ci][0].replace(/^\S+\s/, ""), "選ぶと足されます。（閉じると種類の選び直し）", items.map((t) => ({ label: t.label, hint: t.hint, color: t.color })));
+    if (ii != null) return items[ii].make();
+  }
+}
 function plBlkCond(str, onChange, ctx) {
   const wrap = plEl("div", "blk-cond");
   const st = plCondParse(str);
   const emit = () => onChange(plCondText(st));
-  const draw = () => {
-    wrap.innerHTML = "";
-    if (st.rows.length === 1 && st.rows[0].t === "raw") {
-      const r = plEl("div", "blk-crow");
-      r.append(
-        plBlkVarIn(st.rows[0].text, "条件を文章で（例：{HP} <= 3 かつ 成功）", (v) => {
-          st.rows[0].text = v;
+  const names = plBlkStatNames(ctx);
+  const curOf = (n) => {
+    const v = ctx.k ? plCur(plRec(), ctx.k, n) : null;
+    return v == null ? "" : "今 " + v;
+  };
+  const rowCard = (r, i, draw) => {
+    const kind = plCondKind(r, names),
+      kd = PLB_CKIND[kind];
+    const card = plEl("div", "blk-crow");
+    card.style.borderLeftColor = kd[1];
+    const head = plEl("div", "blk-chead");
+    const tag = plEl("span", "blk-ck", kd[0]);
+    tag.style.color = kd[1];
+    head.append(
+      tag,
+      plBtn("種類を変える", "blk-mini", async () => {
+        const nr = await plBlkCondChoose(ctx);
+        if (!nr) return;
+        st.rows[i] = nr;
+        emit();
+        draw();
+      }),
+    );
+    if (st.rows.length > 1)
+      head.append(
+        plBtn("✕", "blk-x", () => {
+          st.rows.splice(i, 1);
+          emit();
+          draw();
+        }),
+      );
+    card.append(head);
+    const opSel = (list) =>
+      plBlkSel(list, r.op, (v) => {
+        r.op = v;
+        emit();
+        draw();
+      }, "blk-sel-s");
+    const pickBtn = (label, fn) => plBtn(label + " ▾", "blk-pick", fn);
+    const note = (t) => plEl("p", "blk-cnote", t);
+    if (kind === "flag") {
+      const chips = plEl("div", "blk-flags");
+      PLB_FLAGS.forEach((f) =>
+        chips.append(
+          plBtn(f, "blk-chip" + (r.v === f ? " on" : ""), () => {
+            r.v = f;
+            emit();
+            draw();
+          }),
+        ),
+      );
+      card.append(
+        chips,
+        plBtn(r.neg ? "✔ 「ではない」にする（反対）" : "「ではない」にする（反対）", "blk-chip" + (r.neg ? " on" : ""), () => {
+          r.neg = !r.neg;
+          emit();
+          draw();
+        }),
+        note("直前にダイスや判定を振ったあとで使えます。"),
+      );
+    } else if (kind === "stat") {
+      const nm = String(r.a).trim().replace(/^\{(.+)\}$/, "$1");
+      const line = plEl("div", "blk-cline");
+      line.append(
+        pickBtn(nm, async () => {
+          const i2 = await plChoice("どのステータス・技能？", "選んだものの「今の値」で比べます。", names.map((n) => ({ label: n, hint: curOf(n) })));
+          if (i2 == null) return;
+          r.a = "{" + names[i2] + "}";
+          emit();
+          draw();
+        }),
+        opSel(PLB_OPS_N),
+        plBlkVarIn(r.b, "数（3 など）", (v) => {
+          r.b = v;
           emit();
         }, ctx, "grow"),
       );
-      wrap.append(r);
-      return;
+      card.append(line);
+      if (nm === "HP" || nm === "MP")
+        card.append(
+          plBlkChips(
+            [
+              ["最大の半分", "半分({" + nm + "最大})"],
+              ["最大値", "{" + nm + "最大}"],
+              ["0", "0"],
+            ],
+            (v) => {
+              r.b = v;
+              emit();
+              draw();
+            },
+          ),
+        );
+    } else if (kind === "var") {
+      const opts = plBlkVarOpts(ctx);
+      const line = plEl("div", "blk-cline");
+      line.append(
+        pickBtn(/^\{[^{}]+\}$/.test(String(r.a).trim()) && plBlkFriendly(r.a) === r.a ? "変数「" + String(r.a).trim().slice(1, -1) + "」" : plBlkFriendly(r.a).replace(/[「」]/g, ""), async () => {
+          const i2 = await plChoice("どれを比べる？", "", opts.map((o) => ({ label: o[0], hint: o[1] })));
+          if (i2 == null) return;
+          r.a = opts[i2][1];
+          emit();
+          draw();
+        }),
+        opSel(PLB_OPS_N),
+        plBlkVarIn(r.b, "数（3 など）", (v) => {
+          r.b = v;
+          emit();
+        }, ctx, "grow"),
+      );
+      card.append(line);
+    } else if (kind === "prob") {
+      const line = plEl("div", "blk-cline");
+      line.append(
+        plBlkIn(r.b, "50", (v) => {
+          r.b = v;
+          emit();
+        }, "blk-num"),
+        plEl("span", "blk-unit", "％の確率で"),
+      );
+      card.append(line, note("サイコロ（1d100）を振って、この数以下なら当たりです。50で半々、10で10回に1回。"));
+    } else if (kind === "dice") {
+      const line = plEl("div", "blk-cline");
+      line.append(
+        plBlkIn(r.a, "1d6", (v) => {
+          r.a = v;
+          emit();
+        }, "blk-num"),
+        plEl("span", "blk-unit", "を振って"),
+        opSel(PLB_OPS_N),
+        plBlkVarIn(r.b, "数", (v) => {
+          r.b = v;
+          emit();
+        }, ctx, "grow"),
+      );
+      card.append(line);
+    } else if (kind === "text") {
+      card.append(
+        plBlkVarIn(r.a, "調べる文字（{ }で選べます）", (v) => {
+          r.a = v;
+          emit();
+        }, ctx, "grow"),
+        opSel(PLB_OPS_T),
+        plBlkVarIn(r.b, "この文字", (v) => {
+          r.b = v;
+          emit();
+        }, ctx, "grow"),
+      );
+    } else if (kind === "raw") {
+      card.append(
+        plBlkVarIn(r.text, "例：{HP} <= 3 かつ 成功", (v) => {
+          r.text = v;
+          emit();
+        }, ctx, "grow"),
+        note(st.mixed ? "「かつ」と「または」が両方あるので、文章のまま直します。" : "この形は画面で選べないので、文章で書きます。"),
+      );
+    } else {
+      card.append(
+        plBlkVarIn(r.a, "左", (v) => {
+          r.a = v;
+          emit();
+        }, ctx, "grow"),
+        opSel(PLB_OPS_N.concat(PLB_OPS_T)),
+        plBlkVarIn(r.b, "右", (v) => {
+          r.b = v;
+          emit();
+        }, ctx, "grow"),
+      );
     }
+    return card;
+  };
+  const draw = () => {
+    wrap.innerHTML = "";
+    if (!st.rows.length) st.rows.push({ t: "flag", v: "成功", neg: false });
     st.rows.forEach((r, i) => {
-      const row = plEl("div", "blk-crow");
       if (i > 0)
-        row.append(
-          plBtn(st.join, "blk-join", () => {
+        wrap.append(
+          plBtn(st.join + "  ⇅", "blk-join", () => {
             st.join = st.join === "かつ" ? "または" : "かつ";
             emit();
             draw();
           }),
         );
-      row.append(
-        plBlkSel(
-          [
-            ["flag", "判定"],
-            ["cmp", "比べる"],
-          ],
-          r.t,
-          (v) => {
-            st.rows[i] = v === "flag" ? { t: "flag", v: "成功", neg: false } : { t: "cmp", a: "HP", op: "<=", b: "3" };
-            emit();
-            draw();
-          },
-          "blk-sel-s",
-        ),
-      );
-      if (r.t === "flag") {
-        row.append(
-          plBlkSel(PLB_FLAGS, r.v, (v) => {
-            r.v = v;
-            emit();
-          }),
-          plBlkSel(
-            [
-              ["0", "である"],
-              ["1", "ではない"],
-            ],
-            r.neg ? "1" : "0",
-            (v) => {
-              r.neg = v === "1";
-              emit();
-            },
-            "blk-sel-s",
-          ),
-        );
-      } else {
-        row.append(
-          plBlkVarIn(r.a, "左（HP など）", (v) => {
-            r.a = v;
-            emit();
-          }, ctx, "w1"),
-          plBlkSel(PLB_OPS, r.op, (v) => {
-            r.op = v;
-            emit();
-          }, "blk-sel-s"),
-          plBlkVarIn(r.b, "右（3 など）", (v) => {
-            r.b = v;
-            emit();
-          }, ctx, "w1"),
-        );
-      }
-      if (st.rows.length > 1)
-        row.append(
-          plBtn("✕", "blk-x", () => {
-            st.rows.splice(i, 1);
-            emit();
-            draw();
-          }),
-        );
-      wrap.append(row);
+      wrap.append(rowCard(r, i, draw));
     });
-    wrap.append(
-      plBtn("＋ 条件を足す", "blk-mini", () => {
-        st.rows.push({ t: "flag", v: "成功", neg: false });
-        emit();
-        draw();
-      }),
-    );
+    if (!st.mixed)
+      wrap.append(
+        plBtn("＋ 条件を足す", "blk-mini blk-addc", async () => {
+          const nr = await plBlkCondChoose(ctx);
+          if (!nr) return;
+          st.rows.push(nr);
+          emit();
+          draw();
+        }),
+      );
   };
   draw();
   return wrap;
@@ -542,7 +755,7 @@ function plBlkItem(nd, list, idx, ctx) {
         plBlkCard({
           icon: "🔀",
           title: first ? "もし" : "それ以外もし",
-          sub: b.cond || "成功",
+          sub: plCondSay(b.cond || "成功"),
           onTap: () => plBlkBranchEdit(nd, bi, ctx),
           onMenu: first ? menu() : () => plBlkBranchMenu(nd, bi, ctx),
           grip: first ? { wrap, list, idx, ctx } : null,
@@ -795,7 +1008,7 @@ function plBlkOutline(nodes, depth, out) {
     const pad = "　".repeat(depth);
     if (nd.t === "if") {
       nd.br.forEach((b, i) => {
-        out.push([depth, "🔀", (i ? "それ以外もし " : "もし ") + (b.cond || "成功")]);
+        out.push([depth, "🔀", (i ? "それ以外もし " : "もし ") + plCondSay(b.cond || "成功")]);
         plBlkOutline(b.body, depth + 1, out);
       });
       if (nd.els) {

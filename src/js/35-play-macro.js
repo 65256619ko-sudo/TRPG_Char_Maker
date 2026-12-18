@@ -182,10 +182,20 @@ function plMacroSub(t, env) {
     return Object.prototype.hasOwnProperty.call(env.vars, k) ? String(env.vars[k]) : m0;
   });
 }
+// ステータス・技能の今の値。HP最大・MP最大（シートの値）も使える
+function plMacroCtx() {
+  const c = plRec(),
+    k = plCalc(c),
+    ctx = plCtx(c, k),
+    b = plBases(k);
+  ["HP", "MP"].forEach((n) => {
+    if (b[n] != null && ctx[n + "最大"] == null) ctx[n + "最大"] = b[n];
+  });
+  return ctx;
+}
 // 表示用の文：{変数}→{ステータス・技能}→{式（ダイスも）} の順に読み替える
 async function plMacroText(t, env) {
-  const c = plRec(),
-    ctx = plCtx(c, plCalc(c));
+  const ctx = plMacroCtx();
   const re = /\{([^{}]+)\}/g;
   let out = "",
     last = 0,
@@ -236,8 +246,7 @@ async function plMacroFuncs(t, ctx) {
 }
 // 計算：数字ならそのまま、式ならエンジンで（ダイスも振る）。式にならない文字は、そのまま文字として扱う
 async function plMacroEval(expr, env) {
-  const c = plRec(),
-    ctx = plCtx(c, plCalc(c));
+  const ctx = plMacroCtx();
   let t = plMacroSub(expr, env).trim();
   if (/^-?\d+$/.test(t)) return t;
   // 数字・かっこ・演算子が1つもない文字（技能名や「拳銃」など）は、式ではなく文字として扱う
@@ -290,8 +299,19 @@ async function plMacroAtom(a, env) {
     op = { 以上: ">=", 以下: "<=", 未満: "<", より大きい: ">", より小さい: "<", を超える: ">", と同じ: "=", と違う: "!=", を含む: "in", を含まない: "!in" }[m[3]];
   }
   if (op) {
-    const va = await plMacroEval(x, env),
+    let va = await plMacroEval(x, env),
       vb = await plMacroEval(y, env);
+    // 「SAN > 50」のように名前だけ書いた側は、相手が数のとき、ステータス・技能の今の値として比べる
+    const isN = (q) => /^-?\d+$/.test(q);
+    const bareVal = (raw, other) => {
+      const nm = String(raw).trim();
+      if (!isN(other) || /[{}]/.test(nm) || !nm) return null;
+      const ctx = plMacroCtx(),
+        key = plFind(ctx, nm);
+      return key != null && isN(String(ctx[key])) ? String(ctx[key]) : null;
+    };
+    if (!isN(va)) va = bareVal(x, vb) != null ? bareVal(x, vb) : va;
+    if (!isN(vb)) vb = bareVal(y, va) != null ? bareVal(y, va) : vb;
     if (op === "in") return va.includes(vb);
     if (op === "!in") return !va.includes(vb);
     const num = /^-?\d+$/.test(va) && /^-?\d+$/.test(vb);
@@ -555,7 +575,7 @@ function plMacroPreflight(body) {
     return [];
   }
   const c = plRec(),
-    ctx = plCtx(c, plCalc(c)),
+    ctx = plMacroCtx(),
     p = plData(c);
   const vars = new Set(PLM_BUILTIN.map(plMacroKey));
   Object.keys(p.mv || {}).forEach((n) => vars.add(plMacroKey(n)));

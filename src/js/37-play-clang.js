@@ -164,7 +164,16 @@ function plCEsc(t) {
 }
 
 // ---------- 式の読み替え（変数の名前を {名前} に） ----------
+// 条件の中の、ステータス・技能の名前（HP・SAN・目星…）。{名前}にして、数として比べる
+function plCStats() {
+  try {
+    return plBases(plCalc(plRec())) || {};
+  } catch (e) {
+    return {};
+  }
+}
 function plCx(text, st, cond) {
+  if (!st.stats) st.stats = plCStats();
   const parts = String(text).split(/(\{[^{}]*\})/);
   return parts
     .map((p, i) => {
@@ -175,6 +184,7 @@ function plCx(text, st, cond) {
         if (Object.prototype.hasOwnProperty.call(st.iters, id)) return st.iters[id];
         if (/^引数\d+$/.test(id)) return "{" + id + "}";
         if (PLM_BUILTIN.indexOf(id) >= 0 && !(cond && PLC_FLAGS.indexOf(id) >= 0)) return "{" + id + "}";
+        if (st.stats[id] != null || /^(?:HP|MP)最大$/.test(id)) return "{" + id + "}";
         return id;
       });
     })
@@ -182,11 +192,15 @@ function plCx(text, st, cond) {
 }
 function plCCond(c, st, line) {
   let s = String(c).trim();
-  s = s.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => (a != null ? a : b));
+  const lits = []; // "…" の中の文字は、名前の読み替えから守る（"拳銃" は文字のまま）
+  s = s.replace(/"([^"]*)"|'([^']*)'/g, (m, a, b) => "\u0001" + (lits.push(a != null ? a : b) - 1) + "\u0002");
   s = s.replace(/!\s*(成功|失敗|クリティカル|ファンブル|イクストリーム|ハード|通常成功)(?![A-Za-z0-9_\u3040-\u30ff\u3400-\u9fff])/g, "$1ではない");
   if (/!(?!=)/.test(s)) throw plMacroErr(line, "「!」は「!成功」「!失敗」などの形だけ使えます（それ以外は「!=」や、条件を反対にして書いてください）");
   s = s.replace(/&&/g, " かつ ").replace(/\|\|/g, " または ").replace(/==/g, "=");
-  return plCx(s, st, true).replace(/\s+/g, " ").trim();
+  return plCx(s, st, true)
+    .replace(/\u0001(\d+)\u0002/g, (m, i) => lits[+i])
+    .replace(/\s+/g, " ")
+    .trim();
 }
 function plCNeg(c, line) {
   const swap = { ">=": "<", "<=": ">", ">": "<=", "<": ">=", "=": "!=", "!=": "=" };
@@ -222,6 +236,8 @@ function plCRhs(r, st, line) {
     if (f === "ask") return "聞く " + plCEsc(plCArg(a[0] || "", st)) + (a[1] != null && a[1] !== "" ? " " + plCArg(a[1], st) : "");
     if (f === "choose") return "選ぶ " + plCEsc(plCArg(a[0] || "", st)) + a.slice(1).map((x) => " " + plCEsc(plCArg(x, st))).join("");
   }
+  const u = plCUnq(r);
+  if (u != null) return u; // var s = "ナイフ"; → 文字そのもの
   return plCx(r, st, false);
 }
 
@@ -449,11 +465,18 @@ function plBlkUnparse(nodes) {
   const isId = (s) => /^[A-Za-z_\u3040-\u30ff\u3400-\u9fff々ー][A-Za-z0-9_\u3040-\u30ff\u3400-\u9fff々ー]*$/.test(s);
   const wordCh = /[0-9A-Za-z_\u3040-\u30ff\u3400-\u9fff々ー]/;
   // {名前} → 名前（前後が文字でつながらないとき）
+  // 条件の中では、ステータス・技能の名前も、かっこなしで書く（読むとき、数として比べる）
+  let statMap = null;
+  const isStat = (n) => {
+    if (/^(?:HP|MP)最大$/.test(n)) return true;
+    if (!statMap) statMap = plCStats();
+    return statMap[n] != null;
+  };
   const conv = (s, cond) =>
     String(s == null ? "" : s).replace(/\{([^{}]+)\}/g, (m, nm, off, all) => {
       const name = nm.trim();
       if (!isId(name)) return m;
-      const ok = decl.has(name) || /^引数\d+$/.test(name) || (PLM_BUILTIN.indexOf(name) >= 0 && !(cond && PLC_FLAGS.indexOf(name) >= 0));
+      const ok = decl.has(name) || /^引数\d+$/.test(name) || (PLM_BUILTIN.indexOf(name) >= 0 && !(cond && PLC_FLAGS.indexOf(name) >= 0)) || isStat(name);
       if (!ok) return m;
       const b = all[off - 1],
         a = all[off + m.length];
@@ -510,7 +533,11 @@ function plBlkUnparse(nodes) {
             const q = plMacroQ(r.rest);
             rh = "choose(" + plCEsc(q.q) + plMacroTokens(q.rest).map((x) => ", " + plCEsc(x)).join("") + ")";
           } else if (r.k === "confirm") rh = "confirm(" + plCEsc(plMacroQ(r.rest).q) + ")";
-          else rh = conv(r.text === "" || r.text == null ? "0" : r.text);
+          else {
+            const tx = r.text === "" || r.text == null ? "0" : String(r.text).trim();
+            // 数・式・変数でない、ただの文字は "…" で書く
+            rh = /^[^0-9{}()（）+\-*\/^%#<>=,，"]+$/.test(tx) ? plCEsc(tx) : conv(tx);
+          }
           let kw;
           if (nd.persist && nd.init) kw = "static ";
           else if (nd.persist) kw = seenP.has(nd.name) ? "" : "remember ";
