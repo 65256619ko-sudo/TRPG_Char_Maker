@@ -24927,6 +24927,7 @@ async function plMacroOne(nd, env) {
       if (!text) return;
       plLast = null;
       if (!(await plExec(text))) throw plMacroStopErr(nd.n + "行目で止まりました");
+      if (plMc) plMc.did++;
       plMacroTake(env);
       return;
     }
@@ -24951,6 +24952,7 @@ async function plMacroOne(nd, env) {
         if (await plMacroCond(b.cond, env)) return plMacroExec(b.body, env);
       }
       if (nd.els) return plMacroExec(nd.els, env);
+      if (plMc) plMc.nomatch++;
       return;
     }
     case "loop": {
@@ -25066,8 +25068,16 @@ function plMacroPreflight(body) {
   const chkTable = (nm) => {
     if (!tables.some((t) => plMacroKey(t.name) === plMacroKey(nm))) add("表", nm);
   };
+  let judged = false;
+  const FLAG = /成功|失敗|クリティカル|ファンブル|イクストリーム|ハード|判定|ランク/;
+  const isJudge = (n) => n.t === "cmd" && /^(?:CCB|CC)\b|<=|SANC|SANチェック|RES\s*\(/i.test(String(n.text || ""));
+  const hasJudge = (nodes) => nodes.some((n) => isJudge(n) || (n.t === "if" && (n.br.some((b) => hasJudge(b.body)) || (n.els && hasJudge(n.els)))) || (n.t === "loop" && hasJudge(n.body)));
+  const lint = (cond, n) => {
+    if (!judged && FLAG.test(String(cond || ""))) add("判定", (n.n || "?") + "行目の「" + String(cond).trim() + "」");
+  };
   (function walk(nodes) {
     nodes.forEach((n) => {
+      if (isJudge(n)) judged = true;
       if (n.t === "cmd") {
         scan(n.text);
         let m;
@@ -25084,14 +25094,28 @@ function plMacroPreflight(body) {
       else if (n.t === "show") scan(n.text);
       else if (n.t === "wait") scan(n.expr);
       else if (n.t === "if") {
+        const before = judged;
+        let any = before;
         n.br.forEach((b) => {
+          judged = before;
           scan(b.cond);
+          lint(b.cond, n);
           walk(b.body);
+          any = any || judged;
         });
-        if (n.els) walk(n.els);
+        if (n.els) {
+          judged = before;
+          walk(n.els);
+          any = any || judged;
+        }
+        judged = any;
       } else if (n.t === "loop") {
         scan(n.expr);
+        if (n.kind === "while" || n.kind === "until" ? n.kind === "while" : false) lint(n.expr, n);
+        const before = judged;
+        judged = judged || hasJudge(n.body);
         walk(n.body);
+        judged = before || judged;
       }
     });
   })(prog);
@@ -25122,8 +25146,8 @@ async function plMacroRun(m, argStr, opt) {
     const miss = plMacroPreflight(m.body);
     if (miss.length) {
       const ok = await askDialog({
-        title: "足りないものがあります",
-        desc: miss.map((x) => x.kind === "表" ? "・表「" + x.name + "」がありません" : x.kind === "マクロ" ? "・マクロ「" + x.name + "」がありません" : "・「" + x.name + "」が、このキャラの能力値・技能・追加ステータスにも、マクロの変数にもありません").join("\n") + "\n\nこのまま動かすと、途中でエラーになります。先に直すか、名前を確かめてください。",
+        title: "動かす前に確認してください",
+        desc: miss.map((x) => x.kind === "表" ? "・表「" + x.name + "」がありません" : x.kind === "マクロ" ? "・マクロ「" + x.name + "」がありません" : x.kind === "判定" ? "・" + x.name + "：手前に判定のロール（技能判定・SANチェックなど）が無いので、「成功」「失敗」などはいつも当てはまりません" : "・「" + x.name + "」が、このキャラの能力値・技能・追加ステータスにも、マクロの変数にもありません").join("\n") + "\n\nこのままだと、途中でエラーになるか、何も起きません。",
         okText: "それでも動かす",
         cancelText: "やめる",
       });
@@ -25150,7 +25174,7 @@ async function plMacroRun(m, argStr, opt) {
   let snap = null;
   if (nested) plMc.depth++;
   else {
-    plMc = { id: "m" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: m.name, ac: new AbortController(), steps: 0, t0: Date.now(), depth: 0, dry: !!opt.dry };
+    plMc = { id: "m" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: m.name, ac: new AbortController(), steps: 0, did: 0, nomatch: 0, t0: Date.now(), depth: 0, dry: !!opt.dry };
     if (plMc.dry) snap = JSON.stringify(c.play);
     plMacroBar(true);
   }
@@ -25170,17 +25194,20 @@ async function plMacroRun(m, argStr, opt) {
     if (nested) plMc.depth--;
     else {
       const dry = plMc.dry,
-        halted = plMc.halt;
+        halted = plMc.halt,
+        idle = ok && plMc.did === 0 && plMc.nomatch > 0;
       plMc = null;
       plMacroBar(false);
       if (dry && snap != null) {
         c.play = JSON.parse(snap);
         plSave();
         plRender();
+        if (idle) plStrip({ cls: "empty", label: "マクロ「" + m.name + "」：何も起きませんでした", text: "「もし」の条件が一度も合いませんでした。「成功」「失敗」などは、手前で判定のロール（CCB<={技能}・SANC など）をしたときだけ当てはまります。" });
         toast("テスト実行：記録は元に戻しました");
       } else {
         plRender();
-        if (ok && !halted) toast("マクロ「" + m.name + "」を実行しました");
+        if (idle) plStrip({ cls: "empty", label: "マクロ「" + m.name + "」：何も起きませんでした", text: "「もし」の条件が一度も合いませんでした。「成功」「失敗」などは、手前で判定のロール（CCB<={技能}・SANC など）をしたときだけ当てはまります。" });
+        else if (ok && !halted) toast("マクロ「" + m.name + "」を実行しました");
       }
     }
   }
