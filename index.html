@@ -7341,7 +7341,7 @@ body.kb-on .pl-seg {
 .bk-more { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
 .bk-code { margin: 0; padding: 8px 10px; background: #0f1622; border-radius: 8px; color: #cfe0f7; font: 0.82rem/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
 /* 編集シート */
-#blkSheet { position: fixed; inset: 0; z-index: 3000; background: rgba(4, 7, 14, 0.6); display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--kb, 0px); }
+#blkSheet, #blkSpec { position: fixed; inset: 0; z-index: 3000; background: rgba(4, 7, 14, 0.6); display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--kb, 0px); }
 .bs-p { width: 100%; max-width: 640px; max-height: 82vh; max-height: min(82vh, calc(var(--vvh, 100vh) - 24px)); display: flex; flex-direction: column; background: #121a29; border: 1px solid #34486a; border-bottom: 0; border-radius: 16px 16px 0 0; box-sizing: border-box; animation: bsup .16s ease-out; }
 @keyframes bsup { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bs-p { animation: none; } }
@@ -7411,6 +7411,36 @@ body.kb-on .pl-seg {
 .blk-addc { align-self: flex-start; }
 .bs-f .blk-cline .blk-in.blk-num { width: 5.5em; flex: 0 0 5.5em; text-align: center; }
 .bs-f .blk-cline select { width: auto; flex: 1 1 45%; }
+
+/* ブロックの仕様 */
+#blkSpec { z-index: 3100; }
+.sp-p { max-height: min(92vh, calc(var(--vvh, 100vh) - 12px)); }
+.sp-b { gap: 8px; }
+.sp-q { min-height: 46px; }
+.sp-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sp-h { margin: 12px 0 0; font-size: 1rem; color: #eaf1ff; }
+.sp-c { margin: 8px 0 0; font-size: 0.84rem; color: #9fb3c8; font-weight: 700; }
+.sp-note { margin: 0; font-size: 0.8rem; color: #8fa0bb; line-height: 1.5; }
+.sp-d { background: #0f1622; border: 1px solid #263754; border-radius: 10px; min-width: 0; }
+.sp-d > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; cursor: pointer; list-style: none; }
+.sp-d > summary::-webkit-details-marker { display: none; }
+.sp-i { flex: none; width: 1.6em; text-align: center; }
+.sp-t { font-weight: 800; color: #eaf1ff; min-width: 0; overflow-wrap: anywhere; }
+.sp-s { flex: 1 1 100%; padding-left: 2em; font-size: 0.8rem; color: #8fa0bb; line-height: 1.4; }
+.sp-d[open] > summary .sp-s { display: none; }
+.sp-in { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sp-in h5 { margin: 6px 0 0; font-size: 0.8rem; color: #9fb3c8; }
+.sp-sum { margin: 0; color: #dbe6f7; line-height: 1.6; }
+.sp-p { }
+.sp-in .sp-p, .sp-in p.sp-p { margin: 0; color: #cfe0f7; line-height: 1.6; font-size: 0.92rem; overflow-wrap: anywhere; }
+.sp-code { margin: 0; padding: 8px 10px; background: #080d16; border-radius: 8px; color: #c8f0d0; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-dl dt { font-weight: 700; color: #eaf1ff; margin-top: 6px; overflow-wrap: anywhere; }
+.sp-dl dd { margin: 0; color: #cfe0f7; line-height: 1.55; font-size: 0.92rem; overflow-wrap: anywhere; }
+.sp-ul { margin: 0; padding-left: 1.2em; color: #cfe0f7; line-height: 1.6; font-size: 0.92rem; }
+.sp-ul li { overflow-wrap: anywhere; }
+.bs-spec { flex: none; }
+.pl-spec-btn { align-self: flex-start; margin: 6px 0; }
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -25481,6 +25511,7 @@ function plPalMacro(body, c, k) {
   PLM_SAMPLES.forEach((s) => sr.append(plBtn(s.name, "pl-chip sm", () => plMacroSamplePreview(s))));
   sd.append(sr);
   body.append(sd);
+  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
   hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
   body.append(hb);
@@ -26195,8 +26226,12 @@ var PLB_TCOL = { "判定して、成功／失敗で分ける": "#4f8fe0", "SAN�
 async function plBlkChoose(ctx) {
   const types = plBlkTypes(ctx);
   for (;;) {
-    const ci = await plChoice("ブロックを追加", "動きの種類を選んでください。", PLB_CATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })));
+    const ci = await plChoice("ブロックを追加", "動きの種類を選んでください。", PLB_CATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })).concat([{ label: "📖 ブロックの仕様を見る", hint: "ひとつずつ、入力欄・書き方・注意", color: "#8895ab" }]));
     if (ci == null) return null;
+    if (ci === PLB_CATS.length) {
+      await plBlkSpecView();
+      continue;
+    }
     const items = PLB_CATS[ci][2].map((l) => types.find((t) => t.label === l)).filter(Boolean);
     const ii = await plChoice(PLB_CATS[ci][0].replace(/^\S+\s/, ""), "選ぶと追加して、すぐ中身を直せます。（閉じると種類の選び直し）", items.map((t) => ({ label: t.label, hint: t.hint, color: PLB_TCOL[t.label] || PLB_CATS[ci][3] })));
     if (ii != null) return plBlkPrep([].concat(items[ii].make()));
@@ -26429,7 +26464,8 @@ function plBlkDrag(grip, wrap, list, idx, ctx, card) {
 // ---- ⋮ メニュー ----
 async function plBlkMenu(nd, list, idx, ctx, addHere) {
   const ops = [
-    ["編集", "中身を直す", () => plBlkEdit(nd, list, ctx)],
+    ["編集", "中身を直す", () => plBlkOpen(nd, list, ctx)],
+    ["？ このブロックの仕様", "入力欄・書き方・注意を見る", () => plBlkSpecView(plBlkSpecKey(nd))],
     ["▶ このブロックだけ試す", "記録しないテスト。前のブロックで作った変数は使えません", () => plBlkTry([nd])],
     ["この下にブロックを追加", "", addHere],
     ["↑ 上へ", "", () => plBlkMove(list, idx, -1, ctx)],
@@ -26557,6 +26593,8 @@ function plMacroSamplePreview(sm) {
 }
 // ---- 編集シート ----
 function plBlkSheet(ctx, title, build, foot) {
+  const specKey = plBlkSpecNow;
+  plBlkSpecNow = null;
   const old = document.getElementById("blkSheet");
   if (old) old.remove();
   const ov = plEl("div");
@@ -26578,6 +26616,7 @@ function plBlkSheet(ctx, title, build, foot) {
     e.stopImmediatePropagation();
     close();
   };
+  if (specKey) hd.append(plBtn("？仕様", "blk-mini bs-spec", () => plBlkSpecView(specKey)));
   hd.append(plBtn("完了", "bs-done", close));
   (foot || []).forEach(([t, cls, fn]) => ft.append(plBtn(t, cls, () => fn(close))));
   p.append(hd, bd);
@@ -26630,6 +26669,7 @@ function plBlkDelFoot(nd, list, ctx) {
 }
 function plBlkBranchEdit(nd, bi, ctx) {
   const b = nd.br[bi];
+  plBlkSpecNow = "もし…なら";
   plBlkSheet(ctx, bi === 0 ? "もし（条件）" : "それ以外もし（条件）", (bd) => {
     bd.append(
       plBlkFld(
@@ -26655,6 +26695,7 @@ function plBlkEdit(nd, list, ctx) {
     ch();
   };
   const info = plBlkInfo(nd);
+  plBlkSpecNow = plBlkSpecKey(nd);
   plBlkSheet(
     ctx,
     info[1],
@@ -26986,6 +27027,7 @@ function plPalMacroEdit(body) {
   );
   act.append(r1, r2);
   body.append(act);
+  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
   hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
   body.append(hb);
@@ -27586,5 +27628,380 @@ function plBlkUnparse(nodes) {
   };
   const s = lines(nodes, 0).join("\n");
   return s ? s + "\n" : "";
+}
+// ---------- マクロのブロックの仕様（ひとつずつ詳しく見られる） ----------
+// 編集画面の「ブロックの仕様」、各ブロックの編集シートの「？仕様」、追加メニューの「📖 仕様を見る」から開く。
+// 書いてあることは実際の動きに合わせてある（変えたらここも直す）。
+var PLS_BLOCKS = [
+  {
+    k: "技能判定", icon: "🎲", cat: "判定・ダイス",
+    sum: "技能の成功値でd100を振って、成功・失敗などを調べる。",
+    ins: [
+      ["判定のしかた", "CCB＝6版（1〜5がクリティカル、96〜100がファンブル）／CC＝7版（クリティカル・イクストリーム・ハード・成功・失敗・ファンブル）"],
+      ["技能", "一覧から選ぶ。成功値は「今の値」（増減で一時的に変えた値も使う）"],
+      ["倍率", "そのまま／×5（能力値×5で振るとき）"],
+      ["補正", "-10、+5 など。空なら補正なし。ボタンで足し引きもできる"],
+    ],
+    code: 'ccb("目星");\nccb("目星", -10);      // 補正 -10\nccb("POW", 0, 5);      // 能力値×5\ncc("目星", 10);        // 7版',
+    sets: "前回（出目）、判定、成功、失敗、クリティカル、ファンブル、イクストリーム、ハード、通常成功",
+    notes: ["失敗してもマクロは止まらない。分けたいときは「もし…なら」で成功・失敗を見る。", "成功した技能は「成長の候補」に自動でたまる。", "結果はログに残り、ココフォリアに貼る形でコピーできる。"],
+  },
+  {
+    k: "ダイスを振る", icon: "🎲", cat: "判定・ダイス",
+    sum: "ダイスの式を書いて振る。計算・かっこ・繰り返し・対抗も書ける。",
+    ins: [["式", "1d100、2d6+3、3#1d6（3回振る）、1d100<=50（比べる）、RES(能動-受動)（抵抗表）、{目星}（技能の値）など"]],
+    code: 'roll("2d6");\nroll("1d100<=50");\nroll("(1d6+2)*{目星}");',
+    sets: "前回（合計）。1d100<=50 のように比べる式なら、成功・失敗・判定も入る",
+    notes: ["式の書き方は、ダイスのページの書き込み欄と同じ。", "巨大なダイス（何万個も）も振れる。設定の「近似にする個数」を超えると近似になる。"],
+  },
+  {
+    k: "ステータスを増減", icon: "❤", cat: "ステータス",
+    sum: "HP・MP・SAN・能力値・追加ステータス・技能の成功値を、増やす／減らす／決める。",
+    ins: [
+      ["対象", "一覧から選ぶ"],
+      ["＋ − ＝", "＋で増やす、−で減らす、＝でその値にする"],
+      ["量", "数、ダイス（1d6）、{変数} のどれでもよい"],
+      ["理由", "空でもよい。ログに残る"],
+    ],
+    code: 'HP -= 3 "転んだ";\nSAN += 1;\n幸運 = 5;\n目星 += 5;\nHP -= 1d6;',
+    sets: "前回（変えたあとの値）、増減（変わった量。減ったらマイナス）、ステータス（対象の名前）",
+    notes: ["0以下や最大値を超えたときは警告が出るだけで、止めない。", "技能の成功値の一時的な増減は、成長記録の「増減の合計」には入らない（技能の成長は成長ロールで）。", "SANチェックの減りは、このブロックを足さなくても自動で反映される。"],
+  },
+  {
+    k: "SANチェック", icon: "😱", cat: "ステータス",
+    sum: "SAN値で判定して、成功・失敗に応じてSANを自動で減らす。",
+    ins: [["成功のとき減る量", "1、1d3 など"], ["失敗のとき減る量", "1d6、1d10 など"]],
+    code: "sanc(1, 1d6);",
+    sets: "前回（出目）、判定、成功、失敗、クリティカル、ファンブル、増減（減った量。マイナス）、ステータス（SAN）",
+    notes: ["SANは自動で減る。あとで「SAN -= {前回}」を足すと二重に減るので注意。", "1回で5以上、1日でSANの1/5以上減ったときの目安が表示される。", "成功・失敗で分けたいときは、すぐ下に「もし…なら」を置く（「SANチェックして、成功／失敗で分ける」なら一度に足せる）。"],
+  },
+  {
+    k: "判定して、成功／失敗で分ける", icon: "🎲", cat: "判定・ダイス",
+    sum: "技能判定と「もし成功なら…それ以外」を、まとめて1回で足す。",
+    ins: [["足されるもの", "技能判定のブロックと、「もし 成功」のブロック（中身は空）。あとから別々に直せる"]],
+    code: 'ccb("目星");\nif (成功) {\n  // 成功したとき\n} else {\n  // 失敗したとき\n}',
+    notes: ["中身を入れるには、「もし」のカードを開いて「＋ブロックを追加」。"],
+  },
+  {
+    k: "SANチェックして、成功／失敗で分ける", icon: "😱", cat: "ステータス",
+    sum: "SANチェックと「もし成功なら…それ以外」を、まとめて1回で足す。",
+    ins: [["足されるもの", "SANチェックのブロックと、「もし 成功」のブロック（中身は空）"]],
+    code: "sanc(1, 1d6);\nif (成功) {\n} else {\n}",
+    notes: ["「SANチェックを10回して、成功なら1d10、失敗なら1d100減らす」のようなとき：繰り返す（10回）の中に、この2つを入れる。"],
+  },
+  {
+    k: "表を振る", icon: "📜", cat: "判定・ダイス",
+    sum: "登録してあるランダム表を振って、出た項目を使う。",
+    ins: [["表の名前", "「表」のページで登録した表から選ぶ"]],
+    code: 'table("発狂表");\nvar 結果 = table("発狂表");',
+    sets: "前回・表結果（出た文）、表番号（何番目か）",
+    notes: ["表の項目の中の {1d10} は、その場で振って置き換わる。", "表が無いとき（消した・名前違い）は、実行の前に知らせる。"],
+  },
+  {
+    k: "変数に入れる", icon: "📦", cat: "変数・入力",
+    sum: "計算した値や、振った結果に名前を付けて覚える。あとで {名前} で使える。",
+    ins: [
+      ["名前", "日本語でよい。技能名やステータス名とは別の名前にする"],
+      ["中身", "計算式／ダイスを振った結果／表の結果"],
+      ["次も覚える", "オンにすると、マクロが終わっても、キャラに残る"],
+    ],
+    code: 'var x = 3;\nvar d = roll("1d6");\nvar t = table("おみくじ");\nx += 2;   x++;\nremember 回数 = 0;   // 次も覚える\nstatic 初回 = 0;     // 最初の1回だけ 0 にして、あとは残る',
+    notes: ["式に使えるもの：+ − * / ^、かっこ、ダイス、変数、ステータス・技能の名前、半分() 5分の1() 最大() 最小()。", "割り算は小数にならず、0に向かって切り捨てる。", "文字は \"…\" で囲む：var s = \"ナイフ\";", "変数は、そのマクロの中だけ。覚える変数だけ、ほかのマクロからも同じ名前で見える。"],
+  },
+  {
+    k: "聞く（入力）", icon: "📦", cat: "変数・入力",
+    sum: "数字や文字を入力してもらって、変数に入れる。",
+    ins: [["変数の名前", "答えが入る"], ["質問", "{変数} も入れられる"], ["最初に入っている値", "そのまま決定すれば、この値になる"]],
+    code: 'var 減る量 = ask("SAN成功時の減少（例 1）", 1);',
+    notes: ["「やめる」を押すと、マクロ全体が止まる。", "数字でも文字でも入る。計算に使うなら数字を入れてもらう。"],
+  },
+  {
+    k: "選ぶ（選択肢）", icon: "📦", cat: "変数・入力",
+    sum: "ボタンから選んでもらって、選んだものを変数に入れる。",
+    ins: [["質問", ""], ["選択肢", "並べる。「ラベル:値」と書くと、ボタンの表示と中に入る値を分けられる"]],
+    code: 'var 武器 = choose("どれ？", "拳銃", "ナイフ");\nvar 重さ = choose("重さ", "軽い:1", "重い:3");',
+    notes: ["閉じる（選ばない）と、マクロ全体が止まる。"],
+  },
+  {
+    k: "確認（いいえで止める）", icon: "❓", cat: "変数・入力",
+    sum: "「はい／いいえ」を聞く。いいえならマクロを終える。",
+    ins: [["質問", "空なら「続けますか？」"]],
+    code: 'confirm("続けますか？");              // いいえで終わる\nvar ok = confirm("もう一回？");        // はい=1、いいえ=0。止めずに分岐へ\nif (ok == 1) { }',
+    notes: ["止めたくないときは、変数に入れる形（var ok = confirm(…)）にして、「もし」で見る。"],
+  },
+  {
+    k: "もし…なら", icon: "🔀", cat: "流れ",
+    sum: "条件で、やることを分ける。「それ以外もし」「それ以外」も足せる。",
+    ins: [["条件", "「＋条件を足す」から種類を選ぶ。かつ／または でつなげられる（下の「条件の種類」を見る）"], ["中身", "各枝の中に、ブロックを入れる"]],
+    code: 'if (成功) {\n} else if (SAN <= 20) {\n} else {\n}',
+    notes: ["上から順に調べて、最初に当たった枝だけ動く。", "どれにも当たらず「それ以外」も無いと、何もしない。実行後に「何も起きなかった」と出る。", "成功・失敗などは、直前に判定したときだけ使える（判定が無いと実行の前に警告）。", "かつ と または は、1つの条件に混ぜられない（文のまま書き直す）。"],
+  },
+  {
+    k: "繰り返す", icon: "🔁", cat: "流れ",
+    sum: "中身を、N回／条件の間／条件になるまで、繰り返す。",
+    ins: [["回数・条件", "数、{変数}、条件のどれか。「N回」「の間」「になるまで」から選ぶ"]],
+    code: 'repeat (10) { }\nwhile (SAN > 0) { }\ndo { } until (成功);\nfor (int i = 0; i < 3; i++) { }',
+    sets: "回数（いま何回目か。1から数える）",
+    notes: ["N回は1000回まで。全体では3000手順・10分まで。超えたら止まる。", "実行中は「中止」で止められる。", "for の i は、式の中で使う。文章の中では i でなく {回数}（1から）を使う。", "「条件になるまで」は、中身を先に1回やってから条件を見る。"],
+  },
+  {
+    k: "表示する", icon: "💬", cat: "表示・通知",
+    sum: "結果の欄に、一言（または長めの文）を出す。",
+    ins: [["文", "{変数}、{HP}、{目星}、{1d6} が入れられる（{x+1} のような式は不可）"]],
+    code: 'show("SANが{SAN}になりました");',
+    notes: ["短い1行は結果の帯に、長い文・改行は表として出る。ログには残らない（残すなら「ログにメモ」）。"],
+  },
+  {
+    k: "ログにメモ", icon: "📝", cat: "表示・通知",
+    sum: "ログに、一言を残す。",
+    ins: [["文", "「表示する」と同じ"]],
+    code: 'memo("正気を失った");',
+  },
+  {
+    k: "コピー・通知", icon: "📋", cat: "表示・通知",
+    sum: "文をコピーする／画面の下に一瞬だけ出す。",
+    ins: [["種類", "コピー＝クリップボードへ（ココフォリアに貼る用）／通知＝画面の下に一瞬"], ["文", "「表示する」と同じ"]],
+    code: 'copy("HP:{HP} SAN:{SAN}");\nnotify("終わりました");',
+  },
+  {
+    k: "別のマクロを呼ぶ", icon: "▶", cat: "流れ",
+    sum: "ほかのマクロを部品として使う。",
+    ins: [["マクロの名前", "一覧から選ぶ"], ["引数", "渡したい値を並べる。呼ばれた側は {引数1} {引数2}…（全部は {引数}、数は {引数数}）で受け取る"]],
+    code: 'call("出血", 3);',
+    sets: "呼んだマクロの最後の結果が、そのまま 前回・判定 などに入る",
+    notes: ["変数は共有されない。値は引数で渡す（「覚える」変数は共有される）。", "呼び出しは8段まで（自分自身も呼べる）。", "呼ぶ先のマクロが無いと、実行の前に知らせる。"],
+  },
+  {
+    k: "成長", icon: "🌱", cat: "ステータス",
+    sum: "成長ロール／成長の候補に入れる。",
+    ins: [["種類", "成長ロール＝候補の技能をまとめて振る／候補に入れる＝技能を指定して候補に足す"]],
+    code: 'grow();                 // 成長ロール\ngrowlist("目星");       // 候補に入れる',
+    notes: ["成長ロールは、1d100が技能値より大きければ成功して、1d10上がる（ページの「成長ロール」と同じ）。", "技能が見つからないと、その行でエラーになる。"],
+  },
+  {
+    k: "待つ", icon: "⏱", cat: "流れ",
+    sum: "数秒待ってから、次へ進む。",
+    ins: [["秒", "0〜60。式・変数も可"]],
+    code: "wait(2);",
+    notes: ["待っている間も「中止」できる。"],
+  },
+  {
+    k: "バイブ", icon: "📳", cat: "表示・通知",
+    sum: "スマホを震わせる。",
+    ins: [],
+    code: "vibrate();",
+    notes: ["震えない端末・ブラウザでは、何も起きない（エラーにはならない）。"],
+  },
+  {
+    k: "中断", icon: "⏹", cat: "流れ",
+    sum: "ここでマクロを終える。",
+    ins: [],
+    code: "return;",
+    notes: ["「もし」の中で使うと、条件のときだけ終われる。"],
+  },
+  {
+    k: "メモ書き", icon: "🗒", cat: "表示・通知",
+    sum: "動かない説明。マクロの一覧に出る説明にもなる。",
+    ins: [["文", ""]],
+    code: "// 説明を書く",
+    notes: ["一番上のメモ書きが、一覧の説明に出る。"],
+  },
+];
+var PLS_COND = [
+  ["成功した・失敗した・クリティカル…", "判定の結果", "成功   失敗   クリティカル   ファンブル   イクストリーム   ハード   通常成功   !成功", "直前に判定（技能判定・SANチェック・1d100<=…）をしたあとだけ使える。「ではない」は先頭に ! を付ける。"],
+  ["ステータスを比べる", "ステータス・技能", "HP <= 3\nSAN > 50\n目星 >= 60", "選んだものの「今の値」と、数・変数を比べる。以上 ≧ 以下 ≦ 未満 ＜ より大きい ＞ 同じ ＝ ちがう ≠。"],
+  ["HPが最大の半分以下", "ステータス・技能", "HP <= 半分(HP最大)", "HP最大・MP最大は、キャラシの最大値。"],
+  ["直前に○以上減った", "ステータス・技能", "増減 <= -5", "直前のSANチェック・ステータス増減で変わった量。減ったらマイナス。"],
+  ["確率（○％で）", "ダイス・確率", "1d100 <= 30", "d100を振って、この数以下なら当たり。50で半々。"],
+  ["ダイスを振って比べる", "ダイス・確率", "1d6 >= 4", "毎回振って、出目で分ける。"],
+  ["直前の結果・増減・何回目・変数", "変数・直前の結果", "前回 >= 10\n回数 == 1\nx == 3", "{前回}＝直前のダイス・判定・増減後の値、{回数}＝繰り返しの何回目。"],
+  ["文字を含むか", "変数・直前の結果", '表結果 が "ナイフ" を含む', "表の結果などに、ある文字が入っているか。"],
+  ["かつ／または", "つなぐ", "成功 && SAN > 10\n成功 || ファンブル", "行を足すと、かつ（&&）／または（||）でつなげる。1つの条件にかつと または を混ぜるのは不可。"],
+  ["自分で書く（上級）", "文のまま", "HP > 5 && 前回 < 20", "画面で選べない形は、文章で書く。名前だけ書いたステータスは、数として比べる。"],
+];
+var PLS_VARS = [
+  ["前回", "直前のダイス・判定の合計／ステータスを変えたあとの値／表で出た文"],
+  ["出目", "前回と同じ（ダイス・判定のとき）"],
+  ["判定", "「成功」「失敗」「クリティカル」などの文字"],
+  ["成功 失敗", "直前の判定が、成功なら 1／そうでなければ 0（失敗は逆）"],
+  ["クリティカル ファンブル イクストリーム ハード 通常成功", "その結果なら 1、そうでなければ 0"],
+  ["増減", "直前のSANチェック・ステータス増減で変わった量（減ったらマイナス）"],
+  ["ステータス", "直前に変えたステータスの名前"],
+  ["表結果 表番号", "直前に表を振って出た文／何番目か"],
+  ["回数", "繰り返しの何回目か（1から）"],
+  ["引数1 引数2… 引数 引数数", "別のマクロから渡された値／全部／個数"],
+  ["HP最大 MP最大", "キャラシの最大値"],
+  ["そのほか", "自分で付けた変数、ステータス・技能の名前（{HP} {目星} など）"],
+];
+var PLS_RULES = [
+  "文章（\"…\"）の中では、{名前} で変数・ステータス・技能、{1d6} でダイスが使える。{x+1} のような式は使えない。",
+  "式の中では、名前だけを書けば変数・ステータスとして読む（文字は \"…\" で囲む）。",
+  "実行は、全体で3000手順・10分・入れ子8段・繰り返し1000回まで。超えると止まる。",
+  "実行中は画面に「中止」が出る。止めたあとも、そこまでの結果は残る。",
+  "「テスト実行」は、動かしたあとにHP・SANなどの記録を元に戻す。質問には実際に答える。",
+  "実行の前に、足りない表・マクロ・名前、判定のない「成功」条件があれば、先に知らせる。",
+  "エラーは、行番号つきで出る。コードの行番号は、コード欄の行と同じ。",
+];
+
+var plBlkSpecNow = null;
+function plBlkSpecKey(nd) {
+  switch (nd.t) {
+    case "cmd":
+      return { skill: "技能判定", stat: "ステータスを増減", sanc: "SANチェック", table: "表を振る", call: "別のマクロを呼ぶ" }[nd._k] || "ダイスを振る";
+    case "set":
+      return nd.rhs.k === "ask" ? "聞く（入力）" : nd.rhs.k === "choose" ? "選ぶ（選択肢）" : nd.rhs.k === "confirm" ? "確認（いいえで止める）" : "変数に入れる";
+    case "confirm":
+      return "確認（いいえで止める）";
+    case "if":
+      return "もし…なら";
+    case "loop":
+      return "繰り返す";
+    case "show":
+      return { 表示: "表示する", メモ: "ログにメモ" }[nd.kind] || "コピー・通知";
+    case "grow":
+      return "成長";
+    case "wait":
+      return "待つ";
+    case "vib":
+      return "バイブ";
+    case "stop":
+      return "中断";
+    case "comment":
+      return "メモ書き";
+  }
+  return null;
+}
+// 仕様の画面。閉じたら解決する（追加メニューから開いたとき、戻ってこられるように）
+function plBlkSpecView(focus) {
+  return new Promise((resolve) => {
+    const old = document.getElementById("blkSpec");
+    if (old) old.remove();
+    const ov = plEl("div");
+    ov.id = "blkSpec";
+    const p = plEl("div", "bs-p sp-p");
+    const hd = plEl("div", "bs-h");
+    hd.append(plEl("b", null, "📖 ブロックの仕様"));
+    const bd = plEl("div", "bs-b sp-b");
+    const close = () => {
+      document.removeEventListener("keydown", onKey, true);
+      ov.remove();
+      resolve();
+    };
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (!plId("statusAskDialog").classList.contains("hidden") || !plId("inputDialog").classList.contains("hidden")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close();
+    };
+    hd.append(plBtn("閉じる", "bs-done", close));
+    const q = plEl("input", "blk-in sp-q");
+    q.type = "search";
+    q.placeholder = "さがす（例：SAN、繰り返し、変数）";
+    q.autocomplete = "off";
+    const list = plEl("div", "sp-list");
+    const dl = (rows) => {
+      const d = plEl("dl", "sp-dl");
+      rows.forEach(([a, b]) => {
+        d.append(plEl("dt", null, a));
+        if (b) d.append(plEl("dd", null, b));
+      });
+      return d;
+    };
+    const entry = (title, sub, icon, build, text, open, key) => {
+      const d = plEl("details", "sp-d");
+      d.open = !!open;
+      d.dataset.text = text;
+      if (key) d.dataset.key = key;
+      const s = plEl("summary");
+      s.append(plEl("span", "sp-i", icon || "•"), plEl("span", "sp-t", title));
+      if (sub) s.append(plEl("span", "sp-s", sub));
+      d.append(s);
+      const inner = plEl("div", "sp-in");
+      build(inner);
+      d.append(inner);
+      return d;
+    };
+    const sec = (title, note) => {
+      const h = plEl("h3", "sp-h", title);
+      list.append(h);
+      if (note) list.append(plEl("p", "sp-note", note));
+    };
+    const draw = () => {
+      list.textContent = "";
+      sec("ブロック（動きの種類）", "押すと、入力欄・書き方・使える変数・注意が出ます。書き方は、コード欄に書く形です。");
+      let cat = "";
+      // 追加メニューと同じ並びにする
+      const order = ["判定・ダイス", "ステータス", "変数・入力", "流れ", "表示・通知"];
+      const pos = (b) => {
+        const c = order.indexOf(b.cat);
+        return c * 100 + (PLB_CATS[c + 1] ? PLB_CATS[c + 1][2].indexOf(b.k) : 0);
+      };
+      PLS_BLOCKS.slice().sort((a, b) => pos(a) - pos(b)).forEach((b) => {
+        if (b.cat !== cat) {
+          cat = b.cat;
+          list.append(plEl("h4", "sp-c", cat));
+        }
+        const text = [b.k, b.sum, b.cat, b.code, (b.notes || []).join(" "), b.sets || "", b.ins.map((x) => x.join(" ")).join(" ")].join(" ");
+        list.append(
+          entry(b.k, b.sum, b.icon, (inner) => {
+            inner.append(plEl("p", "sp-sum", b.sum));
+            if (b.ins.length) {
+              inner.append(plEl("h5", null, "入力欄"), dl(b.ins));
+            }
+            inner.append(plEl("h5", null, "コードの書き方"), plEl("pre", "sp-code", b.code));
+            if (b.sets) inner.append(plEl("h5", null, "このあと使える値"), plEl("p", "sp-p", b.sets));
+            if (b.notes && b.notes.length) {
+              inner.append(plEl("h5", null, "覚えておくこと"));
+              const ul = plEl("ul", "sp-ul");
+              b.notes.forEach((n) => ul.append(plEl("li", null, n)));
+              inner.append(ul);
+            }
+          }, text, focus === b.k, b.k),
+        );
+      });
+      sec("条件の種類（「もし」「繰り返す」で使う）", "「＋条件を足す」で選べるものと、コードでの書き方です。");
+      PLS_COND.forEach((c) => {
+        list.append(
+          entry(c[0], c[1], "◇", (inner) => {
+            inner.append(plEl("h5", null, "コードの書き方"), plEl("pre", "sp-code", c[2]), plEl("p", "sp-p", c[3]));
+          }, c.join(" "), focus === c[0]),
+        );
+      });
+      sec("使える値（{前回} など）", "ブロックの入力欄の「{ }」からも選べます。");
+      list.append(
+        entry("一覧を見る", "", "{ }", (inner) => inner.append(dl(PLS_VARS)), PLS_VARS.map((v) => v.join(" ")).join(" "), focus === "使える値"),
+      );
+      sec("決まり・上限");
+      list.append(
+        entry("実行のしくみ", "", "⚙", (inner) => {
+          const ul = plEl("ul", "sp-ul");
+          PLS_RULES.forEach((n) => ul.append(plEl("li", null, n)));
+          inner.append(ul);
+        }, PLS_RULES.join(" "), focus === "決まり"),
+      );
+    };
+    const filter = () => {
+      const w = q.value.trim().toLowerCase();
+      list.querySelectorAll("details").forEach((d) => {
+        const hit = !w || d.dataset.text.toLowerCase().includes(w);
+        d.classList.toggle("hidden", !hit);
+        if (w) d.open = hit;
+      });
+      list.querySelectorAll("h3, h4, .sp-note").forEach((h) => h.classList.toggle("hidden", !!w));
+    };
+    q.oninput = filter;
+    draw();
+    bd.append(q, list);
+    p.append(hd, bd);
+    ov.append(p);
+    ov.onclick = (e) => {
+      if (e.target === ov) close();
+    };
+    document.addEventListener("keydown", onKey, true);
+    document.body.append(ov);
+    const hit = list.querySelector("details[open]");
+    if (hit) setTimeout(() => hit.scrollIntoView({ block: "start" }), 60);
+  });
 }
 </script></body></html>

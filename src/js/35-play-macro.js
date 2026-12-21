@@ -961,6 +961,7 @@ function plPalMacro(body, c, k) {
   PLM_SAMPLES.forEach((s) => sr.append(plBtn(s.name, "pl-chip sm", () => plMacroSamplePreview(s))));
   sd.append(sr);
   body.append(sd);
+  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
   hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
   body.append(hb);

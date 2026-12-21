@@ -705,8 +705,12 @@ var PLB_TCOL = { "判定して、成功／失敗で分ける": "#4f8fe0", "SAN�
 async function plBlkChoose(ctx) {
   const types = plBlkTypes(ctx);
   for (;;) {
-    const ci = await plChoice("ブロックを追加", "動きの種類を選んでください。", PLB_CATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })));
+    const ci = await plChoice("ブロックを追加", "動きの種類を選んでください。", PLB_CATS.map((c) => ({ label: c[0], hint: c[1], color: c[3] })).concat([{ label: "📖 ブロックの仕様を見る", hint: "ひとつずつ、入力欄・書き方・注意", color: "#8895ab" }]));
     if (ci == null) return null;
+    if (ci === PLB_CATS.length) {
+      await plBlkSpecView();
+      continue;
+    }
     const items = PLB_CATS[ci][2].map((l) => types.find((t) => t.label === l)).filter(Boolean);
     const ii = await plChoice(PLB_CATS[ci][0].replace(/^\S+\s/, ""), "選ぶと追加して、すぐ中身を直せます。（閉じると種類の選び直し）", items.map((t) => ({ label: t.label, hint: t.hint, color: PLB_TCOL[t.label] || PLB_CATS[ci][3] })));
     if (ii != null) return plBlkPrep([].concat(items[ii].make()));
@@ -939,7 +943,8 @@ function plBlkDrag(grip, wrap, list, idx, ctx, card) {
 // ---- ⋮ メニュー ----
 async function plBlkMenu(nd, list, idx, ctx, addHere) {
   const ops = [
-    ["編集", "中身を直す", () => plBlkEdit(nd, list, ctx)],
+    ["編集", "中身を直す", () => plBlkOpen(nd, list, ctx)],
+    ["？ このブロックの仕様", "入力欄・書き方・注意を見る", () => plBlkSpecView(plBlkSpecKey(nd))],
     ["▶ このブロックだけ試す", "記録しないテスト。前のブロックで作った変数は使えません", () => plBlkTry([nd])],
     ["この下にブロックを追加", "", addHere],
     ["↑ 上へ", "", () => plBlkMove(list, idx, -1, ctx)],
@@ -1067,6 +1072,8 @@ function plMacroSamplePreview(sm) {
 }
 // ---- 編集シート ----
 function plBlkSheet(ctx, title, build, foot) {
+  const specKey = plBlkSpecNow;
+  plBlkSpecNow = null;
   const old = document.getElementById("blkSheet");
   if (old) old.remove();
   const ov = plEl("div");
@@ -1088,6 +1095,7 @@ function plBlkSheet(ctx, title, build, foot) {
     e.stopImmediatePropagation();
     close();
   };
+  if (specKey) hd.append(plBtn("？仕様", "blk-mini bs-spec", () => plBlkSpecView(specKey)));
   hd.append(plBtn("完了", "bs-done", close));
   (foot || []).forEach(([t, cls, fn]) => ft.append(plBtn(t, cls, () => fn(close))));
   p.append(hd, bd);
@@ -1140,6 +1148,7 @@ function plBlkDelFoot(nd, list, ctx) {
 }
 function plBlkBranchEdit(nd, bi, ctx) {
   const b = nd.br[bi];
+  plBlkSpecNow = "もし…なら";
   plBlkSheet(ctx, bi === 0 ? "もし（条件）" : "それ以外もし（条件）", (bd) => {
     bd.append(
       plBlkFld(
@@ -1165,6 +1174,7 @@ function plBlkEdit(nd, list, ctx) {
     ch();
   };
   const info = plBlkInfo(nd);
+  plBlkSpecNow = plBlkSpecKey(nd);
   plBlkSheet(
     ctx,
     info[1],
@@ -1496,6 +1506,7 @@ function plPalMacroEdit(body) {
   );
   act.append(r1, r2);
   body.append(act);
+  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
   hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
   body.append(hb);

@@ -1494,7 +1494,7 @@ body.kb-on .pl-seg {
 .bk-more { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
 .bk-code { margin: 0; padding: 8px 10px; background: #0f1622; border-radius: 8px; color: #cfe0f7; font: 0.82rem/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
 /* 編集シート */
-#blkSheet { position: fixed; inset: 0; z-index: 3000; background: rgba(4, 7, 14, 0.6); display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--kb, 0px); }
+#blkSheet, #blkSpec { position: fixed; inset: 0; z-index: 3000; background: rgba(4, 7, 14, 0.6); display: flex; align-items: flex-end; justify-content: center; padding-bottom: var(--kb, 0px); }
 .bs-p { width: 100%; max-width: 640px; max-height: 82vh; max-height: min(82vh, calc(var(--vvh, 100vh) - 24px)); display: flex; flex-direction: column; background: #121a29; border: 1px solid #34486a; border-bottom: 0; border-radius: 16px 16px 0 0; box-sizing: border-box; animation: bsup .16s ease-out; }
 @keyframes bsup { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bs-p { animation: none; } }
@@ -1564,3 +1564,33 @@ body.kb-on .pl-seg {
 .blk-addc { align-self: flex-start; }
 .bs-f .blk-cline .blk-in.blk-num { width: 5.5em; flex: 0 0 5.5em; text-align: center; }
 .bs-f .blk-cline select { width: auto; flex: 1 1 45%; }
+
+/* ブロックの仕様 */
+#blkSpec { z-index: 3100; }
+.sp-p { max-height: min(92vh, calc(var(--vvh, 100vh) - 12px)); }
+.sp-b { gap: 8px; }
+.sp-q { min-height: 46px; }
+.sp-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sp-h { margin: 12px 0 0; font-size: 1rem; color: #eaf1ff; }
+.sp-c { margin: 8px 0 0; font-size: 0.84rem; color: #9fb3c8; font-weight: 700; }
+.sp-note { margin: 0; font-size: 0.8rem; color: #8fa0bb; line-height: 1.5; }
+.sp-d { background: #0f1622; border: 1px solid #263754; border-radius: 10px; min-width: 0; }
+.sp-d > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 12px; min-height: 44px; box-sizing: border-box; cursor: pointer; list-style: none; }
+.sp-d > summary::-webkit-details-marker { display: none; }
+.sp-i { flex: none; width: 1.6em; text-align: center; }
+.sp-t { font-weight: 800; color: #eaf1ff; min-width: 0; overflow-wrap: anywhere; }
+.sp-s { flex: 1 1 100%; padding-left: 2em; font-size: 0.8rem; color: #8fa0bb; line-height: 1.4; }
+.sp-d[open] > summary .sp-s { display: none; }
+.sp-in { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sp-in h5 { margin: 6px 0 0; font-size: 0.8rem; color: #9fb3c8; }
+.sp-sum { margin: 0; color: #dbe6f7; line-height: 1.6; }
+.sp-p { }
+.sp-in .sp-p, .sp-in p.sp-p { margin: 0; color: #cfe0f7; line-height: 1.6; font-size: 0.92rem; overflow-wrap: anywhere; }
+.sp-code { margin: 0; padding: 8px 10px; background: #080d16; border-radius: 8px; color: #c8f0d0; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sp-dl { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-dl dt { font-weight: 700; color: #eaf1ff; margin-top: 6px; overflow-wrap: anywhere; }
+.sp-dl dd { margin: 0; color: #cfe0f7; line-height: 1.55; font-size: 0.92rem; overflow-wrap: anywhere; }
+.sp-ul { margin: 0; padding-left: 1.2em; color: #cfe0f7; line-height: 1.6; font-size: 0.92rem; }
+.sp-ul li { overflow-wrap: anywhere; }
+.bs-spec { flex: none; }
+.pl-spec-btn { align-self: flex-start; margin: 6px 0; }
