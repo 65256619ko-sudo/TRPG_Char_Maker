@@ -1594,3 +1594,68 @@ body.kb-on .pl-seg {
 .sp-ul li { overflow-wrap: anywhere; }
 .bs-spec { flex: none; }
 .pl-spec-btn { align-self: flex-start; margin: 6px 0; }
+
+/* ===== マクロ編集中：画面を広く使う＋下に固定の操作バー ===== */
+body.play-mode.pl-medit #playHead .pl-tiles,
+body.play-mode.pl-medit #playHead .pl-pop,
+body.play-mode.pl-medit #playHead .pl-seg,
+body.play-mode.pl-medit #playCmd,
+body.play-mode.pl-medit #plSug,
+body.play-mode.pl-medit #plCtx {
+  display: none;
+}
+.pl-mbar {
+  position: sticky;
+  bottom: -12px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px -2px 0;
+  padding: 8px 8px calc(20px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(to top, #10161f 78%, #10161f00);
+  min-width: 0;
+}
+.pl-mbar .pl-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.pl-mbar .pl-msave {
+  flex: 1 1 auto;
+}
+.pl-fab {
+  flex: 0 0 auto;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 0;
+  background: #3d62c8;
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  box-shadow: 0 4px 14px #000a;
+  margin-left: auto;
+  padding: 0;
+}
+.pl-mbar .pl-msave + .pl-fab {
+  margin-left: 4px;
+}
+/* 入れ子の字下げをせまく（深い入れ物でも幅が残る） */
+.bk-body {
+  margin-left: 4px;
+  padding-left: 5px;
+  padding-right: 0;
+}
+/* 選ぶ一覧の検索欄 */
+#statusAskDialog .sa-q {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+  border-radius: 10px;
+  border: 1px solid #3a4a68;
+  background: #0f1624;
+  color: inherit;
+}

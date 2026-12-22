@@ -734,7 +734,11 @@ function plChoice(title, desc, opts) {
     plId("statusAskTitle").textContent = title;
     plId("statusAskDesc").textContent = desc;
     list.textContent = "";
+    const oldQ = dlg.querySelector(".sa-q");
+    if (oldQ) oldQ.remove();
     const done = (r) => {
+      const q0 = dlg.querySelector(".sa-q");
+      if (q0) q0.remove();
       dlg.classList.add("hidden");
       dlg.onclick = null;
       plId("statusAskCancel").onclick = null;
@@ -758,6 +762,28 @@ function plChoice(title, desc, opts) {
       b.onclick = () => done(i);
       list.append(b);
     });
+    // 多いときは、名前で絞り込める欄を出す（欄を押すまでキーボードは出ない）
+    if (opts.length >= 8) {
+      const q = plEl("input", "sa-q");
+      q.type = "search";
+      q.placeholder = "名前で探す";
+      q.setAttribute("aria-label", "名前で探す");
+      q.autocomplete = "off";
+      q.oninput = () => {
+        const w = plNorm(q.value);
+        let shown = 0;
+        Array.from(list.children).forEach((b, i) => {
+          const o = opts[i];
+          const hit = !w || plNorm(o.label + " " + (o.hint || "")).includes(w);
+          b.classList.toggle("hidden", !hit);
+          if (hit) shown++;
+        });
+        let em = list.querySelector(".sa-empty");
+        if (!shown && !em) list.append(plEl("p", "pl-hint sa-empty", "見つかりません"));
+        if (shown && em) em.remove();
+      };
+      list.before(q);
+    }
     plId("statusAskCancel").onclick = () => done(null);
     dlg.onclick = (e) => {
       if (e.target === dlg) done(null);
@@ -1574,6 +1600,7 @@ function renderPlayPal(c, k) {
     sb.innerHTML = "";
     plPalSettings(sb);
   }
+  document.body.classList.toggle("pl-medit", !!playMacroDraft);
   plSyncArmed();
 }
 // 右のページ：増減 → ランダム表

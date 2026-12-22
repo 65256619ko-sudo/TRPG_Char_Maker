@@ -326,12 +326,12 @@ function plBlkVarNames(nodes, acc) {
 async function plBlkPickVar(input, ctx) {
   const opts = [];
   const put = (label, hint, tok) => opts.push({ label, hint, ins: tok });
+  plBlkVarNames(ctx.dr.tree, []).forEach((n) => put("変数「" + n + "」", "このマクロで覚えた値  {" + n + "}", "{" + n + "}"));
   put("直前の結果（出目・値）", "すぐ前のダイスや判定の数字  {前回}", "{前回}");
   put("直前の増減", "すぐ前のSANチェック・増減で変わった量  {増減}", "{増減}");
   put("直前の判定", "成功／失敗などの名前  {判定}", "{判定}");
   put("繰り返しの何回目", "{回数}", "{回数}");
   put("表の結果", "直前に振った表の項目  {表結果}", "{表結果}");
-  plBlkVarNames(ctx.dr.tree, []).forEach((n) => put("変数「" + n + "」", "このマクロで覚えた値  {" + n + "}", "{" + n + "}"));
   const b = ctx.k ? plBases(ctx.k) : {};
   Object.keys(b).forEach((n) => put(n + " の今の値", "現在 " + (plCur(plRec(), ctx.k, n) == null ? b[n] : plCur(plRec(), ctx.k, n)) + "  {" + n + "}", "{" + n + "}"));
   const i = await plChoice("入れるものを選ぶ", "選ぶと、入力欄のカーソルの位置に入ります。", opts);
@@ -1323,7 +1323,6 @@ function plPalMacroEdit(body) {
   };
   const hd = plEl("div", "pl-row");
   hd.append(plBtn("← 一覧へ", "pl-chip sm", back), plEl("b", null, dr.isNew ? "新しいマクロ" : "マクロを編集"));
-  hd.append(plBtn("保存", "primary pl-chip sm pl-hsave", () => doSave()));
   body.append(hd);
   const nm = plEl("input", "pl-q");
   nm.value = dr.name;
@@ -1487,11 +1486,9 @@ function plPalMacroEdit(body) {
     plMacroRun({ id: dr.id, name: dr.name.trim() || "（名前なし）", body: dr.body }, "", { dry, check: true });
   };
   const act = plEl("div", "pl-mact");
-  const r1 = plEl("div", "pl-row");
-  r1.append(plBtn("テスト実行", "pl-chip", run(true)), plBtn("実行", "pl-chip", run(false)));
-  const r2 = plEl("div", "pl-row r");
+  const r2 = plEl("div", "pl-row");
   r2.append(
-    plBtn("消す", "pl-chip pl-danger", async () => {
+    plBtn("このマクロを消す", "pl-chip pl-danger", async () => {
       if (dr.isNew) {
         playMacroDraft = null;
         renderPlayPal(plRec(), plCalc(plRec()));
@@ -1502,9 +1499,8 @@ function plPalMacroEdit(body) {
       playMacroDraft = null;
       renderPlayPal(plRec(), plCalc(plRec()));
     }),
-    plBtn("保存して一覧へ", "primary pl-send", () => doSave()),
   );
-  act.append(r1, r2);
+  act.append(r2);
   body.append(act);
   body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
@@ -1513,4 +1509,16 @@ function plPalMacroEdit(body) {
   const hp = plDet("コードの書き方（早見表）", "mhelp", false);
   hp.append(plEl("p", "pl-hint pl-mhelp", plMacroHelp()));
   body.append(hp);
+  // 下に固定の操作バー（スクロールしなくても、試す・保存・追加ができる。右手の親指の位置に「＋」）
+  const bar = plEl("div", "pl-mbar");
+  bar.append(plBtn("▶ テスト実行", "pl-chip", run(true)), plBtn("実行", "pl-chip", run(false)), plBtn("保存", "primary pl-chip pl-msave", () => doSave()));
+  if (dr.mode === "block") {
+    const fab = plBtn("＋", "pl-fab", () => {
+      const r = body.querySelector(".blk-root");
+      if (r && r._add) r._add();
+    });
+    fab.setAttribute("aria-label", "ブロックを追加");
+    bar.append(fab);
+  }
+  body.append(bar);
 }
