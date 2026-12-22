@@ -216,7 +216,7 @@ async function plMacroText(t, env) {
     }
     try {
       const r = await DiceEngine.run(m[1], { ctx });
-      out += r.rows[0].total.toString();
+      out += DiceEngine.valStr(r.rows[0]);
     } catch (e) {
       out += m[0];
     }
@@ -224,7 +224,7 @@ async function plMacroText(t, env) {
   return out + s.slice(last);
 }
 async function plMacroFuncs(t, ctx) {
-  const re = /(半分|5分の1|五分の一|最大|最小|max|min)\s*\(([^()]*)\)/i;
+  const re = /(半分|5分の1|五分の一)\s*\(([^()]*)\)/i;
   for (let g = 0; g < 60; g++) {
     const m = t.match(re);
     if (!m) break;
@@ -235,11 +235,7 @@ async function plMacroFuncs(t, ctx) {
     }
     if (!vals.length) throw Error("「" + m[1] + "」の( )の中が空です");
     const f = m[1].toLowerCase();
-    let v;
-    if (f === "半分") v = vals[0] / 2n;
-    else if (f === "5分の1" || f === "五分の一") v = vals[0] / 5n;
-    else if (f === "最大" || f === "max") v = vals.reduce((a, b) => (b > a ? b : a));
-    else v = vals.reduce((a, b) => (b < a ? b : a));
+    const v = f === "半分" ? vals[0] / 2n : vals[0] / 5n;
     t = t.slice(0, m.index) + v.toString() + t.slice(m.index + m[0].length);
   }
   return t;
@@ -250,14 +246,15 @@ async function plMacroEval(expr, env) {
   let t = plMacroSub(expr, env).trim();
   if (/^-?\d+$/.test(t)) return t;
   // 数字・かっこ・演算子が1つもない文字（技能名や「拳銃」など）は、式ではなく文字として扱う
-  if (!/[0-9０-９{}()（）+\-*\/^%#<>=＋－×÷]/.test(t)) return t;
+  if (!/[0-9０-９{}()（）+\-*\/^%#<>=＋－×÷]/.test(t) && !/^(?:pi|π|tau|τ)$/i.test(t)) return t;
   t = await plMacroFuncs(DiceEngine.normalize(t), ctx);
   try {
     const r = await DiceEngine.run(t, { ctx });
-    return r.rows[0].total.toString();
+    return DiceEngine.valStr(r.rows[0]);
   } catch (e) {
     if (e && e.unknown && /[{]/.test(t)) throw Error("「" + e.unknown + "」が分かりません（変数や技能名の打ち間違いかもしれません）");
     if (/^[0-9dD+\-*\/^().{}\s%#<>=]+$/.test(t) && !(e && e.unknown)) throw e;
+    if (/[A-Za-z぀-ヿ㐀-鿿]\s*\(/.test(t) && !(e && e.unknown)) throw e; // sqrt(-1) など、関数の中の間違いは、文字にせず知らせる
     return t;
   }
 }
@@ -302,7 +299,7 @@ async function plMacroAtom(a, env) {
     let va = await plMacroEval(x, env),
       vb = await plMacroEval(y, env);
     // 「SAN > 50」のように名前だけ書いた側は、相手が数のとき、ステータス・技能の今の値として比べる
-    const isN = (q) => /^-?\d+$/.test(q);
+    const isN = (q) => /^-?\d+(?:\.\d+)?$/.test(q);
     const bareVal = (raw, other) => {
       const nm = String(raw).trim();
       if (!isN(other) || /[{}]/.test(nm) || !nm) return null;
@@ -314,9 +311,10 @@ async function plMacroAtom(a, env) {
     if (!isN(vb)) vb = bareVal(y, va) != null ? bareVal(y, va) : vb;
     if (op === "in") return va.includes(vb);
     if (op === "!in") return !va.includes(vb);
-    const num = /^-?\d+$/.test(va) && /^-?\d+$/.test(vb);
-    const A = num ? BigInt(va) : plNorm(va),
-      B = num ? BigInt(vb) : plNorm(vb);
+    const num = /^-?\d+(?:\.\d+)?$/.test(va) && /^-?\d+(?:\.\d+)?$/.test(vb);
+    const dec = num && /\./.test(va + vb);
+    const A = num ? (dec ? Number(va) : BigInt(va)) : plNorm(va),
+      B = num ? (dec ? Number(vb) : BigInt(vb)) : plNorm(vb);
     switch (op) {
       case ">=":
         return A >= B;

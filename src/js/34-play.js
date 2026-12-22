@@ -866,7 +866,7 @@ function plShowResult(res, label) {
     o.cls = (j.ok ? "ok" : "ng") + (j.rank === "critical" || j.rank === "extreme" ? " fx-crit" : "") + (j.rank === "fumble" ? " fx-fumble" : "");
     if (j.flash === "one") o.cls += " fx-one";
     if (j.flash === "hundred") o.cls += " fx-hundred";
-    o.big = r0.roll != null ? String(r0.roll) : DiceEngine.fmtBig(r0.total, 18);
+    o.big = r0.roll != null ? String(r0.roll) : r0.fdisp != null ? r0.fdisp : DiceEngine.fmtBig(r0.total, 18);
     o.badge = j.label;
     if (j.flash) {
       try {
@@ -874,10 +874,10 @@ function plShowResult(res, label) {
       } catch (e) {}
     }
   } else if (single) {
-    o.big = DiceEngine.fmtBig(r0.total, 18);
+    o.big = r0.fdisp != null ? r0.fdisp : DiceEngine.fmtBig(r0.total, 18);
   } else if (res.summary) {
     const s = res.summary;
-    o.big = DiceEngine.fmtBig(s.sum, 18);
+    o.big = s.fdisp != null ? s.fdisp : DiceEngine.fmtBig(s.sum, 18);
     o.badge = "合計" + (s.ok != null ? "・成功" + s.ok + "回" : "");
   }
   if (res.approx) o.badge = (o.badge ? o.badge + "・" : "") + "近似";
