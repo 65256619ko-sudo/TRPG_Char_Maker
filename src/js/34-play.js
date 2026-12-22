@@ -417,7 +417,7 @@ function plGoPage(t) {
   plSyncSeg();
 }
 function plSyncSeg() {
-  document.querySelectorAll("#playHead .pl-segb").forEach((b) => b.classList.toggle("on", b.dataset.page === playTab));
+  document.querySelectorAll("#plNav .pl-segb").forEach((b) => b.classList.toggle("on", b.dataset.page === playTab));
 }
 // ログの引き出し：開く／閉じる（開いたら、いちばん新しいログを見せる）
 function plToggleSheet(force) {
@@ -489,6 +489,10 @@ function renderPlayHead(c, k) {
     }),
   );
   box.append(top);
+  // 変わった値は、タイルを光らせて差を浮かべる（ゲームのHPバーと同じ「いま減った／増えた」の手応え）
+  if (plPrevVals.id !== c.id) plPrevVals = { id: c.id, v: {} };
+  const prevV = plPrevVals.v;
+  plPrevVals.v = {};
   if (!S.headClosed) {
     const row = plEl("div", "pl-tiles");
     ["HP", "MP", "SAN"].concat(p.pins.filter((n) => !["HP", "MP", "SAN"].includes(n))).forEach((n) => {
@@ -500,6 +504,24 @@ function renderPlayHead(c, k) {
       t.append(plEl("span", "pl-tl", n));
       t.append(plEl("b", "pl-tv" + (cur <= 0 && ["HP", "MP", "SAN"].includes(n) ? " warn" : ""), String(cur)));
       t.append(plEl("small", null, max == null ? "" : "/" + max));
+      // ゲージ（HP・MPは最大値に対して、SANは99に対して）
+      const gmax = n === "SAN" ? 99 : max;
+      if (gmax > 0 && ["HP", "MP", "SAN"].includes(n)) {
+        const ratio = Math.max(0, Math.min(1, cur / gmax));
+        const g = plEl("i", "pl-gg g-" + n.toLowerCase() + (ratio <= 0.25 ? " low" : ratio <= 0.5 ? " mid" : ""));
+        const gi = plEl("i");
+        gi.style.width = Math.round(ratio * 100) + "%";
+        g.append(gi);
+        t.append(g);
+        t.setAttribute("aria-label", n + " " + cur + (max != null ? " / " + max : ""));
+      }
+      const pv = prevV[n];
+      plPrevVals.v[n] = cur;
+      if (pv != null && pv !== cur && typeof cur === "number" && typeof pv === "number") {
+        const dlt = cur - pv;
+        t.classList.add(dlt < 0 ? "fx-dn" : "fx-up");
+        t.append(plEl("span", "pl-delta " + (dlt < 0 ? "dn" : "up"), (dlt < 0 ? "−" : "＋") + Math.abs(dlt)));
+      }
       t.onclick = () => {
         playPop = playPop === n ? null : n;
         renderPlayHead(c, k);
@@ -520,18 +542,23 @@ function renderPlayHead(c, k) {
       box.append(pop);
     }
   }
+  // ページの切り替えは、親指の届く下（書き込み欄の上）に置く
   const seg = plEl("div", "pl-seg");
   [
-    ["dice", "ダイス"],
-    ["stat", "増減・表"],
-    ["macro", "マクロ"],
+    ["dice", "🎲 ダイス"],
+    ["stat", "❤ 増減・表"],
+    ["macro", "🧩 マクロ"],
   ].forEach(([id, t]) => {
     const b = plBtn(t, "pl-segb" + (playTab === id ? " on" : ""), () => plGoPage(id));
     b.dataset.page = id;
+    b.setAttribute("role", "tab");
     seg.append(b);
   });
-  box.append(seg);
+  const nav = plId("plNav");
+  nav.textContent = "";
+  nav.append(seg);
 }
+var plPrevVals = { id: null, v: {} };
 async function plPopCustom() {
   const n = playPop;
   if (!n) return;
@@ -1720,7 +1747,9 @@ function plPalDice(body, c, k) {
     d.append(r);
     body.append(d);
   }
-  body.append(plEl("p", "pl-hint", "技能を1回押す＝下の欄に入る（補正と成長が出ます）。もう1回押す＝振る。振ったら欄は空になります。\n書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n右へスワイプで「増減・表」。"));
+  const helpDet = plDet("使い方・書き方の例", "dhelp", false);
+  body.append(helpDet);
+  helpDet.append(plEl("p", "pl-hint", "技能を1回押す＝下の欄に入る（補正と成長が出ます）。もう1回押す＝振る。振ったら欄は空になります。\n書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n右へスワイプで「増減・表」。"));
 }
 function plPalSettings(body) {
   const s = plSet();
@@ -1954,6 +1983,9 @@ function plPalLog(body, c, k) {
     renderPlayLog(c);
     plScrollEnd();
   };
+  // 道具（シナリオ・絞り込み・成長・コピー）は1行にまとめて、ログを広く見せる
+  const tools = plDet("道具：シナリオ・絞り込み・成長・コピー", "lt", false);
+  body.append(tools);
   // シナリオ
   const ds = plDet("シナリオ（ログを分ける）", "sc", false);
   const sr = plEl("div", "pl-chips");
@@ -2005,7 +2037,7 @@ function plPalLog(body, c, k) {
     }),
   );
   ds.append(sr2);
-  body.append(ds);
+  tools.append(ds);
   // 絞り込み・検索
   const df = plDet("絞り込み・検索", "fd", false);
   const f = plEl("div", "pl-row");
@@ -2060,7 +2092,7 @@ function plPalLog(body, c, k) {
     renderPlayLog(c);
   };
   df.append(q);
-  body.append(df);
+  tools.append(df);
   // 成長
   const dg = plDet("成長の候補（このシナリオで成功した技能）", "gr", false);
   const sc = plSc(c);
@@ -2090,7 +2122,7 @@ function plPalLog(body, c, k) {
   const sendRow = plEl("div", "pl-row r");
   sendRow.append(plBtn("成長記録に送る", "primary pl-send", () => plSendGrowth()));
   dg.append(sendRow);
-  body.append(dg);
+  tools.append(dg);
   const dop = plDet("コピー・消去", "op", false);
   const r = plEl("div", "pl-row r");
   r.append(
@@ -2109,7 +2141,7 @@ function plPalLog(body, c, k) {
     }),
   );
   dop.append(r);
-  body.append(dop);
+  tools.append(dop);
 }
 // 成長ロール：候補の技能を、いまの技能値で振る。1d100が技能値より大きければ成功、1d10上がる
 async function plGrowthRoll(again, only) {

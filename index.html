@@ -7506,6 +7506,85 @@ body.play-mode.pl-medit #plCtx {
   background: #0f1624;
   color: inherit;
 }
+
+/* ===== 見直し（ゲームアプリの作りに寄せる） ===== */
+/* HP・MP・SAN のゲージ */
+.pl-tile {
+  position: relative;
+  padding-bottom: 7px;
+}
+.pl-gg {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 3px;
+  background: #0c1320;
+  overflow: hidden;
+}
+.pl-gg > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease-out;
+}
+.pl-gg.g-hp > i { background: #4ccf7a; }
+.pl-gg.g-hp.mid > i { background: #e7b64a; }
+.pl-gg.g-mp > i { background: #4f9cff; }
+.pl-gg.g-san > i { background: #a98bff; }
+.pl-gg.low > i { background: #ff6b6b; }
+/* 値が変わったとき：光って、差が浮かぶ */
+.pl-tile.fx-dn { animation: pl-hurt 0.5s ease-out; }
+.pl-tile.fx-up { animation: pl-heal 0.5s ease-out; }
+@keyframes pl-hurt { 0% { background: #6a2a30; } 100% { background: #1a2536; } }
+@keyframes pl-heal { 0% { background: #25614a; } 100% { background: #1a2536; } }
+.pl-delta {
+  position: absolute;
+  top: -4px;
+  right: 8px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+  animation: pl-float 1s ease-out forwards;
+}
+.pl-delta.dn { color: #ff8a8a; }
+.pl-delta.up { color: #8fe3ab; }
+@keyframes pl-float {
+  0% { transform: translateY(6px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-tile.fx-dn, .pl-tile.fx-up { animation: none; }
+  .pl-delta { animation: none; opacity: 0; }
+  .pl-gg > i { transition: none; }
+}
+/* ページの切り替え：下（書き込み欄の上）に */
+#plNav {
+  padding: 4px 8px 0;
+  max-width: 640px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+#plNav .pl-seg {
+  margin: 0;
+}
+#plNav .pl-segb {
+  min-height: 40px;
+  font-size: 0.9rem;
+}
+body.kb-on #plNav,
+body.play-mode.pl-medit #plNav {
+  display: none;
+}
+
+/* マクロ一覧：押しやすい大きさ、仕様ボタンは他の行と同じ幅 */
+.pl-mgo { min-height: 56px; }
+.pl-mgo b { font-size: 1.02rem; }
+.pl-med { min-width: 52px; }
+.pl-spec-btn { display: block; width: 100%; margin: 8px 0 0; text-align: left; }
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -7583,6 +7662,7 @@ body.play-mode.pl-medit #plCtx {
  <div id="editorMenu" class="hidden" role="menu" aria-label="その他の操作"><div class="mn-h">育てる</div><button type="button" id="openGrowth" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="growth" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>成長記録</b><small>通ったシナリオ・成長・獲得物を記録して、シートに反映</small></span></button><div class="mn-h">見る・試す</div><button type="button" id="openGuide" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="compass" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>やりたいこと一覧</b><small>やりたいことを選ぶと、場所まで案内します</small></span></button><button type="button" id="openViewerFromEditor" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="eye" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>閲覧で見る</b><small>いまの入力内容を読み取り専用で表示</small></span></button><button type="button" id="openDice" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="dice" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>ダイスを振る</b><small>式を入れて自由に振る（1d100、2d6+3 など）</small></span></button><div class="mn-h">取り込む・書き出す</div><button type="button" id="openShareHubEditor" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="share" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>共有・出力</b><small>リンク・画像・ファイル・印刷・ココフォリア用から選ぶ</small></span></button><button type="button" id="openImportHubEditor" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="import" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>反映・読み込み</b><small>JSON・テキスト・チャパレ・共有リンク・画像から</small></span></button><button type="button" id="openJsonImport" class="mn-item hidden" role="menuitem" aria-hidden="true" tabindex="-1"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="import" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>JSON・テキストを反映</b><small>ココフォリアのJSON／いあきゃらのテキスト</small></span></button><button type="button" id="copyJsonEditor" class="mn-item hidden" role="menuitem" aria-hidden="true" tabindex="-1"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="clipboard" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>JSONをコピー</b><small>ココフォリア用のキャラクターJSON</small></span></button><button type="button" id="shareWithImages" class="mn-item hidden" role="menuitem" aria-hidden="true" tabindex="-1"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="share" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>画像つきで共有（ファイル）</b><small>友達のこのツールに、画像ごと渡せる。LINE・Discordなどに送る</small></span></button><button type="button" id="shareLink" class="mn-item hidden" role="menuitem" aria-hidden="true" tabindex="-1"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="link" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>共有リンクをコピー</b><small>開くだけで取り込める。画像はアップロード設定があれば全部、なければ小さい1枚</small></span></button><div class="mn-h">増やす</div><button type="button" id="openBatch" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="users" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>連続生成</b><small>能力値を振り直して、まとめて作る</small></span></button><button type="button" id="deriveCharacter" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="derive" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>元に新規作成</b><small>技能の設定は引き継ぎ、能力値は振り直す</small></span></button><button type="button" id="duplicateCharacter" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="copy" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>このキャラを複製</b><small>そのままコピーして、新規キャラとして開く</small></span></button><div class="mn-h">表示</div><button type="button" id="openRadialSettings" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true"><svg class="ic" data-ic="compass" viewBox="0 0 24 24" aria-hidden="true"></svg></i><span class="mn-tx"><b>円形メニューの設定</b><small>右クリック・長押しで出る円形メニューの並びを変える</small></span></button><button type="button" id="hintsAllToggle" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true">？</i><span class="mn-tx"><b id="hintsAllLabel">ヒントを全部表示：OFF</b><small>各セクションの説明文を、ずっと出したままにする</small></span></button><button type="button" id="editorTabsToggle" class="mn-item" role="menuitem"><i class="mn-ic" aria-hidden="true">▦</i><span class="mn-tx"><b id="editorTabsToggleLabel">タブ表示：ON</b><small>基本・能力値・技能・出力を、タブで切り替えて編集</small></span></button></div>
 </div>
 <div id="playDock">
+ <div id="plNav" role="tablist" aria-label="プレイ画面の切り替え"></div>
  <div id="playLatest" class="pl-res empty" aria-live="polite" title="タップでログを開く・閉じる"></div>
  <div id="plMacroBar" class="hidden"></div>
  <div id="plCtx" class="hidden"></div>
@@ -23336,7 +23416,7 @@ function plGoPage(t) {
   plSyncSeg();
 }
 function plSyncSeg() {
-  document.querySelectorAll("#playHead .pl-segb").forEach((b) => b.classList.toggle("on", b.dataset.page === playTab));
+  document.querySelectorAll("#plNav .pl-segb").forEach((b) => b.classList.toggle("on", b.dataset.page === playTab));
 }
 // ログの引き出し：開く／閉じる（開いたら、いちばん新しいログを見せる）
 function plToggleSheet(force) {
@@ -23408,6 +23488,10 @@ function renderPlayHead(c, k) {
     }),
   );
   box.append(top);
+  // 変わった値は、タイルを光らせて差を浮かべる（ゲームのHPバーと同じ「いま減った／増えた」の手応え）
+  if (plPrevVals.id !== c.id) plPrevVals = { id: c.id, v: {} };
+  const prevV = plPrevVals.v;
+  plPrevVals.v = {};
   if (!S.headClosed) {
     const row = plEl("div", "pl-tiles");
     ["HP", "MP", "SAN"].concat(p.pins.filter((n) => !["HP", "MP", "SAN"].includes(n))).forEach((n) => {
@@ -23419,6 +23503,24 @@ function renderPlayHead(c, k) {
       t.append(plEl("span", "pl-tl", n));
       t.append(plEl("b", "pl-tv" + (cur <= 0 && ["HP", "MP", "SAN"].includes(n) ? " warn" : ""), String(cur)));
       t.append(plEl("small", null, max == null ? "" : "/" + max));
+      // ゲージ（HP・MPは最大値に対して、SANは99に対して）
+      const gmax = n === "SAN" ? 99 : max;
+      if (gmax > 0 && ["HP", "MP", "SAN"].includes(n)) {
+        const ratio = Math.max(0, Math.min(1, cur / gmax));
+        const g = plEl("i", "pl-gg g-" + n.toLowerCase() + (ratio <= 0.25 ? " low" : ratio <= 0.5 ? " mid" : ""));
+        const gi = plEl("i");
+        gi.style.width = Math.round(ratio * 100) + "%";
+        g.append(gi);
+        t.append(g);
+        t.setAttribute("aria-label", n + " " + cur + (max != null ? " / " + max : ""));
+      }
+      const pv = prevV[n];
+      plPrevVals.v[n] = cur;
+      if (pv != null && pv !== cur && typeof cur === "number" && typeof pv === "number") {
+        const dlt = cur - pv;
+        t.classList.add(dlt < 0 ? "fx-dn" : "fx-up");
+        t.append(plEl("span", "pl-delta " + (dlt < 0 ? "dn" : "up"), (dlt < 0 ? "−" : "＋") + Math.abs(dlt)));
+      }
       t.onclick = () => {
         playPop = playPop === n ? null : n;
         renderPlayHead(c, k);
@@ -23439,18 +23541,23 @@ function renderPlayHead(c, k) {
       box.append(pop);
     }
   }
+  // ページの切り替えは、親指の届く下（書き込み欄の上）に置く
   const seg = plEl("div", "pl-seg");
   [
-    ["dice", "ダイス"],
-    ["stat", "増減・表"],
-    ["macro", "マクロ"],
+    ["dice", "🎲 ダイス"],
+    ["stat", "❤ 増減・表"],
+    ["macro", "🧩 マクロ"],
   ].forEach(([id, t]) => {
     const b = plBtn(t, "pl-segb" + (playTab === id ? " on" : ""), () => plGoPage(id));
     b.dataset.page = id;
+    b.setAttribute("role", "tab");
     seg.append(b);
   });
-  box.append(seg);
+  const nav = plId("plNav");
+  nav.textContent = "";
+  nav.append(seg);
 }
+var plPrevVals = { id: null, v: {} };
 async function plPopCustom() {
   const n = playPop;
   if (!n) return;
@@ -24639,7 +24746,9 @@ function plPalDice(body, c, k) {
     d.append(r);
     body.append(d);
   }
-  body.append(plEl("p", "pl-hint", "技能を1回押す＝下の欄に入る（補正と成長が出ます）。もう1回押す＝振る。振ったら欄は空になります。\n書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n右へスワイプで「増減・表」。"));
+  const helpDet = plDet("使い方・書き方の例", "dhelp", false);
+  body.append(helpDet);
+  helpDet.append(plEl("p", "pl-hint", "技能を1回押す＝下の欄に入る（補正と成長が出ます）。もう1回押す＝振る。振ったら欄は空になります。\n書き方の例：CCB<={目星}-10　/　2d6+{POW}　/　3#1d100<=60　/　1d6+DB　/　RES(STR-12)\n右へスワイプで「増減・表」。"));
 }
 function plPalSettings(body) {
   const s = plSet();
@@ -24873,6 +24982,9 @@ function plPalLog(body, c, k) {
     renderPlayLog(c);
     plScrollEnd();
   };
+  // 道具（シナリオ・絞り込み・成長・コピー）は1行にまとめて、ログを広く見せる
+  const tools = plDet("道具：シナリオ・絞り込み・成長・コピー", "lt", false);
+  body.append(tools);
   // シナリオ
   const ds = plDet("シナリオ（ログを分ける）", "sc", false);
   const sr = plEl("div", "pl-chips");
@@ -24924,7 +25036,7 @@ function plPalLog(body, c, k) {
     }),
   );
   ds.append(sr2);
-  body.append(ds);
+  tools.append(ds);
   // 絞り込み・検索
   const df = plDet("絞り込み・検索", "fd", false);
   const f = plEl("div", "pl-row");
@@ -24979,7 +25091,7 @@ function plPalLog(body, c, k) {
     renderPlayLog(c);
   };
   df.append(q);
-  body.append(df);
+  tools.append(df);
   // 成長
   const dg = plDet("成長の候補（このシナリオで成功した技能）", "gr", false);
   const sc = plSc(c);
@@ -25009,7 +25121,7 @@ function plPalLog(body, c, k) {
   const sendRow = plEl("div", "pl-row r");
   sendRow.append(plBtn("成長記録に送る", "primary pl-send", () => plSendGrowth()));
   dg.append(sendRow);
-  body.append(dg);
+  tools.append(dg);
   const dop = plDet("コピー・消去", "op", false);
   const r = plEl("div", "pl-row r");
   r.append(
@@ -25028,7 +25140,7 @@ function plPalLog(body, c, k) {
     }),
   );
   dop.append(r);
-  body.append(dop);
+  tools.append(dop);
 }
 // 成長ロール：候補の技能を、いまの技能値で振る。1d100が技能値より大きければ成功、1d10上がる
 async function plGrowthRoll(again, only) {
@@ -26082,7 +26194,7 @@ function plPalMacro(body, c, k) {
   PLM_SAMPLES.forEach((s) => sr.append(plBtn(s.name, "pl-chip sm", () => plMacroSamplePreview(s))));
   sd.append(sr);
   body.append(sd);
-  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "blk-mini pl-spec-btn", () => plBlkSpecView()));
+  body.append(plBtn("📖 ブロックの仕様（ひとつずつ詳しく）", "pl-chip pl-spec-btn", () => plBlkSpecView()));
   const hb = plDet("ブロックの使い方", "mblkhelp", false);
   hb.append(plEl("p", "pl-hint pl-mhelp", plBlkHelp()));
   body.append(hb);

@@ -1659,3 +1659,82 @@ body.play-mode.pl-medit #plCtx {
   background: #0f1624;
   color: inherit;
 }
+
+/* ===== 見直し（ゲームアプリの作りに寄せる） ===== */
+/* HP・MP・SAN のゲージ */
+.pl-tile {
+  position: relative;
+  padding-bottom: 7px;
+}
+.pl-gg {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 4px;
+  border-radius: 3px;
+  background: #0c1320;
+  overflow: hidden;
+}
+.pl-gg > i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease-out;
+}
+.pl-gg.g-hp > i { background: #4ccf7a; }
+.pl-gg.g-hp.mid > i { background: #e7b64a; }
+.pl-gg.g-mp > i { background: #4f9cff; }
+.pl-gg.g-san > i { background: #a98bff; }
+.pl-gg.low > i { background: #ff6b6b; }
+/* 値が変わったとき：光って、差が浮かぶ */
+.pl-tile.fx-dn { animation: pl-hurt 0.5s ease-out; }
+.pl-tile.fx-up { animation: pl-heal 0.5s ease-out; }
+@keyframes pl-hurt { 0% { background: #6a2a30; } 100% { background: #1a2536; } }
+@keyframes pl-heal { 0% { background: #25614a; } 100% { background: #1a2536; } }
+.pl-delta {
+  position: absolute;
+  top: -4px;
+  right: 8px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+  animation: pl-float 1s ease-out forwards;
+}
+.pl-delta.dn { color: #ff8a8a; }
+.pl-delta.up { color: #8fe3ab; }
+@keyframes pl-float {
+  0% { transform: translateY(6px); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-12px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-tile.fx-dn, .pl-tile.fx-up { animation: none; }
+  .pl-delta { animation: none; opacity: 0; }
+  .pl-gg > i { transition: none; }
+}
+/* ページの切り替え：下（書き込み欄の上）に */
+#plNav {
+  padding: 4px 8px 0;
+  max-width: 640px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+#plNav .pl-seg {
+  margin: 0;
+}
+#plNav .pl-segb {
+  min-height: 40px;
+  font-size: 0.9rem;
+}
+body.kb-on #plNav,
+body.play-mode.pl-medit #plNav {
+  display: none;
+}
+
+/* マクロ一覧：押しやすい大きさ、仕様ボタンは他の行と同じ幅 */
+.pl-mgo { min-height: 56px; }
+.pl-mgo b { font-size: 1.02rem; }
+.pl-med { min-width: 52px; }
+.pl-spec-btn { display: block; width: 100%; margin: 8px 0 0; text-align: left; }
