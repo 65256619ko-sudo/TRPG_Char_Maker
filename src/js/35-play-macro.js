@@ -563,6 +563,37 @@ function plMacroBar(on) {
     }),
   );
 }
+// マクロを動かしたあと、しばらく「取り消す」を出す（ゲームの「ひとつ前に戻す」）
+var plUndoTimer = 0;
+function plMacroUndoBar(name, c, pre) {
+  const b = plId("plMacroBar");
+  if (!b) return;
+  clearTimeout(plUndoTimer);
+  const post = JSON.stringify(c.play);
+  const hide = () => {
+    clearTimeout(plUndoTimer);
+    if (!plMc) plMacroBar(false);
+  };
+  b.innerHTML = "";
+  b.classList.remove("hidden");
+  b.append(plEl("span", null, "「" + name + "」を実行しました"));
+  b.append(
+    plBtn("↶ 取り消す", "pl-cancel sm", () => {
+      if (JSON.stringify(c.play) !== post) {
+        toast("そのあとに別の操作をしたので、まとめては取り消せません（ログの「取り消し」を使ってください）");
+        hide();
+        return;
+      }
+      c.play = JSON.parse(pre);
+      plSave();
+      plRender();
+      toast("「" + name + "」の結果を取り消しました");
+      hide();
+    }),
+    plBtn("×", "pl-cancel sm", hide),
+  );
+  plUndoTimer = setTimeout(hide, 20000);
+}
 // 動かす前の点検：{名前} が、キャラ・変数のどれにも無い／表・呼ぶマクロが無い、を先に知らせる
 var PLM_BUILTIN = ["前回", "出目", "判定", "ランク", "成功", "失敗", "クリティカル", "ファンブル", "イクストリーム", "ハード", "増減", "表結果", "表番号", "回数", "引数", "引数数"];
 function plMacroPreflight(body) {
@@ -706,6 +737,7 @@ async function plMacroRun(m, argStr, opt) {
   else {
     plMc = { id: "m" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: m.name, ac: new AbortController(), steps: 0, did: 0, nomatch: 0, t0: Date.now(), depth: 0, dry: !!opt.dry };
     if (plMc.dry) snap = JSON.stringify(c.play);
+    else plMc.pre = JSON.stringify(c.play);
     plMacroBar(true);
   }
   let ok = true;
@@ -725,6 +757,7 @@ async function plMacroRun(m, argStr, opt) {
     else {
       const dry = plMc.dry,
         halted = plMc.halt,
+        pre = plMc.pre,
         idle = ok && plMc.did === 0 && plMc.nomatch > 0;
       plMc = null;
       plMacroBar(false);
@@ -738,6 +771,8 @@ async function plMacroRun(m, argStr, opt) {
         plRender();
         if (idle) plStrip({ cls: "empty", label: "マクロ「" + m.name + "」：何も起きませんでした", text: "「もし」の条件が一度も合いませんでした。「成功」「失敗」などは、手前で判定のロール（CCB<={技能}・SANC など）をしたときだけ当てはまります。" });
         else if (ok && !halted) toast("マクロ「" + m.name + "」を実行しました");
+        // 動かした結果を、まとめて元に戻せる（そのあと別の操作をするまで）
+        if (pre != null && !dry && !idle && pre !== JSON.stringify(c.play)) plMacroUndoBar(m.name, c, pre);
       }
     }
   }
