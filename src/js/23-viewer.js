@@ -321,7 +321,8 @@ function renderViewer(c) {
     rows.push(["値", x.value]);
     stDefs.push({ label: x.name, val: x.value, rows, growth: vwGrowthRows(f, x.name) });
   });
-  vwTapTiles(st, stDefs);
+  // シンプルは HP・MP・SAN だけ（アイデア・幸運・知識・回避・DB・追加ステータスは「くわしく」で）
+  vwTapTiles(st, simple ? stDefs.filter((d) => main.has(d.label)) : stDefs);
   host.append(st);
   const cb = vwCombat(k);
   if (cb) host.append(cb);
@@ -354,7 +355,7 @@ function renderViewer(c) {
       intN = k.skills.filter((r) => r.int > 0).length;
     const occUsed = k.pts.occ,
       intUsed = k.pts.int;
-    if (f.spMode || occUsed || intUsed) {
+    if ((f.spMode || occUsed || intUsed) && !simple) {
       const lim = (fm) => {
         fm = String(fm || "").trim();
         if (!fm) return null;
@@ -411,7 +412,7 @@ function renderViewer(c) {
     if (touchedN && touchedN < k.skills.length) chipDefs.push(["touched", "振った技能 " + touchedN]);
     if (occN) chipDefs.push(["occ", "職業P振り " + occN]);
     if (intN) chipDefs.push(["int", "興味P振り " + intN]);
-    if (chipDefs.length > 1) {
+    if (chipDefs.length > 1 && !simple) {
       chipDefs.forEach(([key, label]) => {
         const b = vwEl("button", "chip" + (key === pf2 ? " on" : ""), label);
         b.type = "button";
@@ -441,6 +442,9 @@ function renderViewer(c) {
     });
     if (catCount.size) sk.append(cchips);
     sk.append(tools, list);
+    // シンプルは、上位の技能だけ（「ほか○件を見る」で全部）
+    const VW_TOP = 8;
+    let showAll = false;
     const draw = () => {
       const kw = q.value.trim().toLowerCase();
       let rs = k.skills.filter(
@@ -456,12 +460,14 @@ function renderViewer(c) {
         list.append(vwEl("div", "vw-empty", "該当する技能がありません"));
         return;
       }
+      const hiddenN = simple && !showAll && !kw && rs.length > VW_TOP ? rs.length - VW_TOP : 0;
+      if (hiddenN) rs = rs.slice(0, VW_TOP);
       rs.forEach((r) => {
         const row = vwEl("div", "vw-skill" + (r.dice ? " dice" : "")),
           nm = vwEl("div", "n");
         nm.append(document.createTextNode(r.name));
-        if (r.occ > 0) nm.append(vwEl("span", "tg occ", "職"));
-        if (r.int > 0) nm.append(vwEl("span", "tg int", "興"));
+        if (r.occ > 0 && !simple) nm.append(vwEl("span", "tg occ", "職"));
+        if (r.int > 0 && !simple) nm.append(vwEl("span", "tg int", "興"));
         if (r.osMemo || r.osLines.length) nm.append(vwEl("span", "tg os", "成功時"));
         vwDmgSpans(nm, r);
         if (!simple && pointMode) nm.append(vwSkillPt(r));
@@ -493,6 +499,15 @@ function renderViewer(c) {
         row.append(more);
         list.append(row);
       });
+      if (simple && !kw && (hiddenN || showAll) && k.skills.length > VW_TOP) {
+        const mb = vwEl("button", "chip vw-more vw-noexport vw-noprint", hiddenN ? "ほか " + hiddenN + "件を見る" : "上位だけにする");
+        mb.type = "button";
+        mb.onclick = () => {
+          showAll = !showAll;
+          draw();
+        };
+        list.append(mb);
+      }
     };
     q.addEventListener("input", draw);
     so.addEventListener("change", draw);

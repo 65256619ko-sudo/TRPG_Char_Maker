@@ -129,3 +129,6 @@
     break-inside: avoid;
   }
 }
+
+/* シンプル：「ほか○件を見る」は幅いっぱいの押しやすいボタン */
+.vw-more { display: block; width: 100%; margin: 8px 0 2px; min-height: 40px; }
