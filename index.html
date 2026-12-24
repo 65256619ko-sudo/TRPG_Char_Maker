@@ -7588,6 +7588,45 @@ body.play-mode.pl-medit #plNav {
 .pl-mgo b { font-size: 1.02rem; }
 .pl-med { min-width: 52px; }
 .pl-spec-btn { display: block; width: 100%; margin: 8px 0 0; text-align: left; }
+
+/* ===== UI全観点の見直し（12/24） ===== */
+/* 日本語は文節で折り返す（対応ブラウザのみ） */
+body{word-break:auto-phrase}
+input,textarea,pre,code{word-break:normal}
+/* 「その他」メニューは、浮いているボタンより手前 */
+#editorMenu{z-index:80}
+/* 戻す・やり直すものが無いときは、入力欄の上に浮かせない */
+#editUndoBox:not(:has(button:not(:disabled))){display:none!important}
+/* 変更が無いときの「破棄」は薄く。名前が長くても保存の状態は同じ行 */
+#editorBar:not(:has(#saveStay.unsaved)) #resetChanges{opacity:.4}
+body.editor-mode #editingBar{flex-wrap:nowrap}
+body.editor-mode #editingLabel{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.editor-mode #editingBar .save-state{flex:0 0 auto;white-space:nowrap}
+@media (max-width:700px){
+  /* 作業中の画面では、アプリ名の行を省いて中身を上に */
+  body.editor-mode #appTitle,body.viewer-mode #appTitle{display:none}
+  body.home-mode #appSub{display:none}
+  /* グループが無いときは、見出しと作成ボタンだけの小さな区画に */
+  #sec-groups:has(#groupList>p.muted) #groupList{display:none}
+}
+/* 押せる範囲を、見た目より広く */
+.card-more{min-height:38px}
+.pl-back,.pl-gear,.pl-fold,.pl-sc,.pl-tile,.hint-btn,.save-state{position:relative}
+.pl-back::after,.pl-gear::after,.pl-fold::after,.pl-sc::after,.hint-btn::after,.save-state::after{content:"";position:absolute;inset:-7px -3px}
+.pl-tile::after{content:"";position:absolute;inset:-2px 0 -6px}
+.vw-sec small{color:#b9c4f0}
+/* 空の欄では「×」を出さない */
+#plCmd:placeholder-shown~#plClear{visibility:hidden}
+/* iPhoneは16px未満の欄を押すと画面が拡大するので、そろえる */
+@supports (-webkit-touch-callout:none){
+  input:not([type=checkbox]):not([type=radio]):not(#diceFormula):not(#abilityN),select,textarea{font-size:16px!important}
+}
+/* 名前が長くても、シナリオの切り替えはつぶさない */
+#playHead .pl-sc{flex:0 0 auto;min-width:4.8em;max-width:38vw}
+#playHead .pl-name{min-width:0}
+/* 文字を大きくしても、ホームの上の3ボタンは切れずに折り返す */
+#sec-home :has(>#newCharacter){flex-wrap:wrap}
+#backupAll,#restoreAll,#newCharacter{min-width:max-content}
 </style></head><body><main>
 <h1 id="appTitle">TRPG キャラクター管理・作成ツール</h1>
 <p class="hint" id="appSub">キャラクターの作成・保存・複製・グループ管理ができます。</p>
@@ -7670,7 +7709,7 @@ body.play-mode.pl-medit #plNav {
  <div id="plMacroBar" class="hidden"></div>
  <div id="plCtx" class="hidden"></div>
  <div id="plSug" class="hidden" role="listbox" aria-label="予測変換"></div>
- <div id="playCmd"><div class="pl-inwrap"><input id="plCmd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="式を書く（例：CCB<={目星}-10　:HP-3　2d6+3）" aria-label="コマンドの書き込み欄"><button type="button" id="plClear" aria-label="書き込み欄を空にする">×</button></div><button type="button" id="plSend" class="primary">送信</button></div>
+ <div id="playCmd"><div class="pl-inwrap"><input id="plCmd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="式を書く（例：CCB&lt;=70）" aria-label="コマンドの書き込み欄"><button type="button" id="plClear" aria-label="書き込み欄を空にする">×</button></div><button type="button" id="plSend" class="primary">送信</button></div>
 </div>
 <div id="viewerBar" role="toolbar" aria-label="閲覧操作">
  <button type="button" id="viewerBack">← ホーム</button>
@@ -16077,7 +16116,7 @@ function rollDetailed(raw) {
       listEl.append(
         el(
           "p",
-          "hint",
+          "muted growth-empty",
           "まだ記録がありません。「＋ 新しい記録」から、通ったシナリオ・成長した技能・獲得したものを書いて、シートに反映できます。反映した記録は「取り消し」で元に戻せます。",
         ),
       );
@@ -16205,7 +16244,8 @@ function rollDetailed(raw) {
       n.className = "g-skill";
       const a = el("input");
       a.type = "text";
-      a.placeholder = "増減（5、1d10、-3）";
+      a.placeholder = "増減 1d10";
+      a.setAttribute("aria-label", "増減（例：5、1d10、-3）");
       a.value = g.amount != null ? String(g.amount) : "";
       a.className = "g-amount";
       a.inputMode = "text";
@@ -22906,12 +22946,31 @@ const DiceEngine = (function () {
     };
   }
 
+  // ココフォリアのチャパレにある見出し（末尾の【目星】や、式のあとに空白で書いた言葉）は、計算に入れない。
+  // 入れると「CCB<=70 目星」が 70×目星 になってしまう
+  function stripLabel(src) {
+    const s = src.replace(/(\s*【[^【】]*】)+\s*$/, "").trim();
+    const cmp = /[<>=≦≧]/.test(s.replace(/\{[^}]*\}/g, ""));
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "{") depth++;
+      else if (s[i] === "}") depth--;
+      if (depth || !/\s/.test(s[i])) continue;
+      const before = s.slice(0, i).trimEnd(),
+        after = s.slice(i).trimStart();
+      if (!before || /[+\-*\/^×÷<>=≦≧(,#·⋅√]$/.test(before)) continue;
+      // 日本語で始まれば見出し。判定式では、英字で始まる言葉（DEXなど）も見出し（x と d は式の記号）
+      if (/^[ぁ-ゖァ-ヺ㐀-鿿々]/.test(after) || (cmp && /^[A-Za-z]/.test(after) && !/^[xXdD](\s|\d|\(|\{|$)/.test(after) && /[\d})]$/.test(before))) return before;
+    }
+    return s;
+  }
+
   // 式（コマンド）をまとめて実行する。戻り値の rows が各回の結果、bcdice がチャット貼り付け用の文
   async function run(text, o) {
     const opts = Object.assign({}, DEFAULTS, o || {});
     const rand = opts.rand || Math.random;
     const ctx = opts.ctx || {};
-    const src = normalize(text).trim();
+    const src = stripLabel(normalize(text).trim());
     if (!src) throw err("式を入力してください（例：1d100、2d6+3、CCB<=70）");
     const st = { opts, ctx, rand, approx: false };
     let count = 1n,
@@ -22963,7 +23022,7 @@ const DiceEngine = (function () {
   function estimate(text, o) {
     const opts = Object.assign({}, DEFAULTS, o || {});
     const ctx = opts.ctx || {};
-    const src = normalize(text).trim();
+    const src = stripLabel(normalize(text).trim());
     let mult = 1n,
       bodySrc = src,
       uncertain = false;
@@ -23473,14 +23532,16 @@ function renderPlayHead(c, k) {
   const back = plBtn("←", "pl-back", () => playClose());
   back.id = "playBack";
   back.setAttribute("aria-label", "戻る");
-  top.append(back, plEl("span", "pl-name", c.name || "名称未設定"));
+  const nm = plEl("span", "pl-name", String(c.name || "名称未設定").replace(/(.)[（(][ぁ-ゖァ-ヺー・=＝\s]+[）)]\s*$/, "$1"));
+  nm.title = c.name || "";
+  top.append(back, nm);
   box.classList.toggle("closed", !!S.headClosed);
   {
     // 閉じているとき・キーボードが出ているときは、HP/MP/SANを1行で見せる
     const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
     top.append(plEl("span", "pl-sum", sm));
   }
-  const sc = plBtn("📖 " + plSc(c).name, "pl-sc" + (playSheet ? " on" : ""), () => {
+  const sc = plBtn("📖 " + (plSc(c).name === "（シナリオ未設定）" ? "未設定" : plSc(c).name), "pl-sc" + (playSheet ? " on" : ""), () => {
     // シナリオの切り替えは、ログの引き出しの上のほう
     if (playSheet) {
       plToggleSheet(false);
@@ -26227,7 +26288,7 @@ function plPalMacro(body, c, k) {
     }),
   );
   body.append(top);
-  if (!list.length) body.append(plEl("p", "pl-hint", "マクロは、手順を文章で書いて、ボタンや「@名前」で一気に動かす機能です。下の見本から作ると、書き方が分かります。"));
+  if (!list.length) body.append(plEl("p", "pl-hint", "マクロは、手順をブロックで組んで、ボタンや「@名前」で一気に動かす機能です。下の見本から作ると、組み方が分かります。"));
   list.forEach((m) => {
     const row = plEl("div", "pl-mrow");
     const go = plBtn("", "pl-mgo", () => plMacroRun(m, "", { check: true }));

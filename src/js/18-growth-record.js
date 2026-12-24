@@ -439,7 +439,7 @@ function rollDetailed(raw) {
       listEl.append(
         el(
           "p",
-          "hint",
+          "muted growth-empty",
           "まだ記録がありません。「＋ 新しい記録」から、通ったシナリオ・成長した技能・獲得したものを書いて、シートに反映できます。反映した記録は「取り消し」で元に戻せます。",
         ),
       );
@@ -567,7 +567,8 @@ function rollDetailed(raw) {
       n.className = "g-skill";
       const a = el("input");
       a.type = "text";
-      a.placeholder = "増減（5、1d10、-3）";
+      a.placeholder = "増減 1d10";
+      a.setAttribute("aria-label", "増減（例：5、1d10、-3）");
       a.value = g.amount != null ? String(g.amount) : "";
       a.className = "g-amount";
       a.inputMode = "text";

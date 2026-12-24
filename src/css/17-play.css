@@ -1738,3 +1738,42 @@ body.play-mode.pl-medit #plNav {
 .pl-mgo b { font-size: 1.02rem; }
 .pl-med { min-width: 52px; }
 .pl-spec-btn { display: block; width: 100%; margin: 8px 0 0; text-align: left; }
+
+/* ===== UI全観点の見直し（12/24） ===== */
+/* 日本語は文節で折り返す（対応ブラウザのみ） */
+body{word-break:auto-phrase}
+input,textarea,pre,code{word-break:normal}
+/* 「その他」メニューは、浮いているボタンより手前 */
+#editorMenu{z-index:80}
+/* 戻す・やり直すものが無いときは、入力欄の上に浮かせない */
+#editUndoBox:not(:has(button:not(:disabled))){display:none!important}
+/* 変更が無いときの「破棄」は薄く。名前が長くても保存の状態は同じ行 */
+#editorBar:not(:has(#saveStay.unsaved)) #resetChanges{opacity:.4}
+body.editor-mode #editingBar{flex-wrap:nowrap}
+body.editor-mode #editingLabel{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.editor-mode #editingBar .save-state{flex:0 0 auto;white-space:nowrap}
+@media (max-width:700px){
+  /* 作業中の画面では、アプリ名の行を省いて中身を上に */
+  body.editor-mode #appTitle,body.viewer-mode #appTitle{display:none}
+  body.home-mode #appSub{display:none}
+  /* グループが無いときは、見出しと作成ボタンだけの小さな区画に */
+  #sec-groups:has(#groupList>p.muted) #groupList{display:none}
+}
+/* 押せる範囲を、見た目より広く */
+.card-more{min-height:38px}
+.pl-back,.pl-gear,.pl-fold,.pl-sc,.pl-tile,.hint-btn,.save-state{position:relative}
+.pl-back::after,.pl-gear::after,.pl-fold::after,.pl-sc::after,.hint-btn::after,.save-state::after{content:"";position:absolute;inset:-7px -3px}
+.pl-tile::after{content:"";position:absolute;inset:-2px 0 -6px}
+.vw-sec small{color:#b9c4f0}
+/* 空の欄では「×」を出さない */
+#plCmd:placeholder-shown~#plClear{visibility:hidden}
+/* iPhoneは16px未満の欄を押すと画面が拡大するので、そろえる */
+@supports (-webkit-touch-callout:none){
+  input:not([type=checkbox]):not([type=radio]):not(#diceFormula):not(#abilityN),select,textarea{font-size:16px!important}
+}
+/* 名前が長くても、シナリオの切り替えはつぶさない */
+#playHead .pl-sc{flex:0 0 auto;min-width:4.8em;max-width:38vw}
+#playHead .pl-name{min-width:0}
+/* 文字を大きくしても、ホームの上の3ボタンは切れずに折り返す */
+#sec-home :has(>#newCharacter){flex-wrap:wrap}
+#backupAll,#restoreAll,#newCharacter{min-width:max-content}

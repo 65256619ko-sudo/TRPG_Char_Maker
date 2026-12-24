@@ -456,14 +456,16 @@ function renderPlayHead(c, k) {
   const back = plBtn("←", "pl-back", () => playClose());
   back.id = "playBack";
   back.setAttribute("aria-label", "戻る");
-  top.append(back, plEl("span", "pl-name", c.name || "名称未設定"));
+  const nm = plEl("span", "pl-name", String(c.name || "名称未設定").replace(/(.)[（(][ぁ-ゖァ-ヺー・=＝\s]+[）)]\s*$/, "$1"));
+  nm.title = c.name || "";
+  top.append(back, nm);
   box.classList.toggle("closed", !!S.headClosed);
   {
     // 閉じているとき・キーボードが出ているときは、HP/MP/SANを1行で見せる
     const sm = ["HP", "MP", "SAN"].concat(p.pins).map((n) => (plCur(c, k, n) == null ? "" : n + " " + plCur(c, k, n))).filter(Boolean).join("  ");
     top.append(plEl("span", "pl-sum", sm));
   }
-  const sc = plBtn("📖 " + plSc(c).name, "pl-sc" + (playSheet ? " on" : ""), () => {
+  const sc = plBtn("📖 " + (plSc(c).name === "（シナリオ未設定）" ? "未設定" : plSc(c).name), "pl-sc" + (playSheet ? " on" : ""), () => {
     // シナリオの切り替えは、ログの引き出しの上のほう
     if (playSheet) {
       plToggleSheet(false);

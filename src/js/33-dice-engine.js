@@ -1063,12 +1063,31 @@ const DiceEngine = (function () {
     };
   }
 
+  // ココフォリアのチャパレにある見出し（末尾の【目星】や、式のあとに空白で書いた言葉）は、計算に入れない。
+  // 入れると「CCB<=70 目星」が 70×目星 になってしまう
+  function stripLabel(src) {
+    const s = src.replace(/(\s*【[^【】]*】)+\s*$/, "").trim();
+    const cmp = /[<>=≦≧]/.test(s.replace(/\{[^}]*\}/g, ""));
+    let depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === "{") depth++;
+      else if (s[i] === "}") depth--;
+      if (depth || !/\s/.test(s[i])) continue;
+      const before = s.slice(0, i).trimEnd(),
+        after = s.slice(i).trimStart();
+      if (!before || /[+\-*\/^×÷<>=≦≧(,#·⋅√]$/.test(before)) continue;
+      // 日本語で始まれば見出し。判定式では、英字で始まる言葉（DEXなど）も見出し（x と d は式の記号）
+      if (/^[ぁ-ゖァ-ヺ㐀-鿿々]/.test(after) || (cmp && /^[A-Za-z]/.test(after) && !/^[xXdD](\s|\d|\(|\{|$)/.test(after) && /[\d})]$/.test(before))) return before;
+    }
+    return s;
+  }
+
   // 式（コマンド）をまとめて実行する。戻り値の rows が各回の結果、bcdice がチャット貼り付け用の文
   async function run(text, o) {
     const opts = Object.assign({}, DEFAULTS, o || {});
     const rand = opts.rand || Math.random;
     const ctx = opts.ctx || {};
-    const src = normalize(text).trim();
+    const src = stripLabel(normalize(text).trim());
     if (!src) throw err("式を入力してください（例：1d100、2d6+3、CCB<=70）");
     const st = { opts, ctx, rand, approx: false };
     let count = 1n,
@@ -1120,7 +1139,7 @@ const DiceEngine = (function () {
   function estimate(text, o) {
     const opts = Object.assign({}, DEFAULTS, o || {});
     const ctx = opts.ctx || {};
-    const src = normalize(text).trim();
+    const src = stripLabel(normalize(text).trim());
     let mult = 1n,
       bodySrc = src,
       uncertain = false;

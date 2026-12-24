@@ -974,7 +974,7 @@ function plPalMacro(body, c, k) {
     }),
   );
   body.append(top);
-  if (!list.length) body.append(plEl("p", "pl-hint", "マクロは、手順を文章で書いて、ボタンや「@名前」で一気に動かす機能です。下の見本から作ると、書き方が分かります。"));
+  if (!list.length) body.append(plEl("p", "pl-hint", "マクロは、手順をブロックで組んで、ボタンや「@名前」で一気に動かす機能です。下の見本から作ると、組み方が分かります。"));
   list.forEach((m) => {
     const row = plEl("div", "pl-mrow");
     const go = plBtn("", "pl-mgo", () => plMacroRun(m, "", { check: true }));
